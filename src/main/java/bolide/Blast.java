@@ -12,7 +12,6 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -26,11 +25,11 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
-/** Everything thrown around by the impact: rocks in the air and the wave running through the ground. */
+/** Everything thrown around by the impact: rocks in the air and the blast along the ground. */
 final class Blast {
 
     private static final int STEP = 3;
-    private static final int WAVE = 9;
+    private static final int WAVE = 7;
     private static final double GRAVITY = 0.055;
 
     private static final class Rock {
@@ -38,6 +37,7 @@ final class Blast {
         Vector3f speed;
         Vector3f axis;
         float spin;
+        int drop;
         int age;
         int life;
     }
@@ -54,18 +54,16 @@ final class Blast {
         this.random = random;
         World w = centre.getWorld();
         w.spawnParticle(Particle.FLASH, centre, 1, 0, 0, 0, 0, Color.fromRGB(0xFFD9A0), true);
-        w.spawnParticle(Particle.EXPLOSION_EMITTER, centre, 6, radius * 0.4, 1, radius * 0.4, 0, null, true);
+        w.spawnParticle(Particle.EXPLOSION_EMITTER, centre, 10, radius * 0.4, 1.5, radius * 0.4, 0, null, true);
         w.spawnParticle(Particle.LAVA, centre, 90, radius * 0.4, 1, radius * 0.4, 0, null, true);
         w.playSound(centre, Sound.ENTITY_GENERIC_EXPLODE, SoundCategory.WEATHER, 14, 0.5f);
         w.playSound(centre, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 14, 0.6f);
         if (!debris.isEmpty())
             w.spawnParticle(Particle.DUST_PILLAR, centre, 140, radius * 0.35, 0.5, radius * 0.35, 1, debris.getFirst(), true);
-        for (int i = 0; i < 80; i++) {
-            double a = Math.TAU * i / 80, x = Math.cos(a), z = Math.sin(a), up = random.nextDouble(0.08, 0.38);
-            // a ring of dust along the ground, a column of smoke in the middle
-            w.spawnParticle(Particle.POOF, centre.clone().add(x * radius, 0.4, z * radius), 0, x, 0.06, z, 0.55, null, true);
-            double r = random.nextDouble(radius * 0.6);
-            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, centre.clone().add(x * r, 0.5, z * r), 0, x * 0.05, up, z * 0.05, 1, null, true);
+        for (int i = 0; i < 70; i++) {
+            double a = random.nextDouble(Math.TAU), r = random.nextDouble(radius * 0.7);
+            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, centre.clone().add(Math.cos(a) * r, 0.5, Math.sin(a) * r), 0,
+                    Math.cos(a) * 0.03, random.nextDouble(0.02, 0.15), Math.sin(a) * 0.03, 1, null, true);
         }
         debris.forEach(this::throwRock);
         shake(plugin, damage);
@@ -77,8 +75,11 @@ final class Blast {
         r.speed = new Vector3f((float) (Math.cos(a) * out), (float) random.nextDouble(0.7, 1.35), (float) (Math.sin(a) * out));
         r.axis = new Vector3f((float) random.nextGaussian(), (float) random.nextGaussian(), (float) random.nextGaussian()).normalize();
         r.spin = (float) random.nextDouble(0.12, 0.3);
-        // back at ground level, plus a little so it sinks into it
-        r.life = (int) Math.ceil(2 * r.speed.y / GRAVITY) + 2;
+        // lands on the ground of that place, uphill or downhill, plus a little so it sinks into it
+        double flat = 2 * r.speed.y / GRAVITY;
+        int x = (int) Math.floor(centre.getX() + r.speed.x * flat), z = (int) Math.floor(centre.getZ() + r.speed.z * flat);
+        r.drop = within(x, z) ? centre.getBlockY() - 1 - Site.top(centre.getWorld(), x, z) : 0;
+        r.life = (int) Math.ceil((r.speed.y + Math.sqrt(Math.max(0, r.speed.y * r.speed.y + 2 * GRAVITY * r.drop))) / GRAVITY) + 2;
         r.display = centre.getWorld().spawn(centre, BlockDisplay.class, d -> {
             d.setPersistent(false);
             // a display never takes the grass colour of its biome, bare earth looks right everywhere
@@ -129,7 +130,7 @@ final class Blast {
             Rock r = it.next();
             if (r.age % STEP == 0) turn(r, r.age + STEP, STEP);
             if (++r.age > r.life) {
-                Location end = centre.clone().add(r.speed.x * r.life, 0.5, r.speed.z * r.life);
+                Location end = centre.clone().add(r.speed.x * r.life, 0.5 - r.drop, r.speed.z * r.life);
                 end.getWorld().spawnParticle(Particle.BLOCK, end, 14, 0.4, 0.2, 0.4, 0, r.display.getBlock());
                 r.display.remove();
                 it.remove();
@@ -139,30 +140,27 @@ final class Blast {
         return age > WAVE && rocks.isEmpty();
     }
 
-    /** Throws up part of the ground blocks on a ring, the next tick does it on a wider ring. They fall back where they were. */
+    /** The blast running along the ground, on a wider ring every tick. */
     private void wave(int step) {
         World w = centre.getWorld();
-        double r = radius + 2.5 + step;
-        Vector up = new Vector(0, 0.28 * (1 - step / (WAVE * 1.6)), 0);
-        int count = (int) (r * 1.5);
+        double r = radius * 0.7 + 2.2 * step;
+        int count = (int) (r * 1.3);
         for (int i = 0; i < count; i++) {
             double a = Math.TAU * (i + random.nextDouble()) / count;
             int x = centre.getBlockX() + (int) Math.round(Math.cos(a) * r), z = centre.getBlockZ() + (int) Math.round(Math.sin(a) * r);
-            if (!Bukkit.isOwnedByCurrentRegion(w, x >> 4, z >> 4) || !w.isChunkLoaded(x >> 4, z >> 4)) continue;
+            if (!within(x, z)) continue;
             int y = Site.top(w, x, z);
             if (Math.abs(y - centre.getBlockY()) > 6) continue;
-            BlockData ground = w.getBlockData(x, y, z);
-            if (!ground.getMaterial().isOccluding()) continue;
-            w.spawn(new Location(w, x + 0.5, y, z + 0.5), FallingBlock.class, f -> {
-                f.setBlockData(ground);
-                f.setPersistent(false);
-                f.setDropItem(false);
-                f.setCancelDrop(true);
-                f.setVelocity(up);
-            });
-            if (i % 3 == 0)
-                w.spawnParticle(Particle.DUST_PILLAR, x + 0.5, y + 1, z + 0.5, 6, 0.3, 0, 0.3, 0, ground, true);
+            // the game reads the first speed as how much smaller to draw the puff
+            w.spawnParticle(Particle.EXPLOSION, x + 0.5, y + 1.2, z + 0.5, 0, 0.5 + step * 0.13, 0, 0, 1, null, true);
+            if (i % 2 == 0) w.spawnParticle(Particle.DUST_PILLAR, x + 0.5, y + 1, z + 0.5, 8, 0.4, 0, 0.4, 0, w.getBlockData(x, y, z), true);
         }
+    }
+
+    /** True if this thread may look at that column. */
+    private boolean within(int x, int z) {
+        World w = centre.getWorld();
+        return Bukkit.isOwnedByCurrentRegion(w, x >> 4, z >> 4) && w.isChunkLoaded(x >> 4, z >> 4);
     }
 
     void remove() {
