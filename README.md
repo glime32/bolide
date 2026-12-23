@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/banner.png" alt="Bolide" width="100%"></p>
 
 <p align="center"><img src="docs/demo.webp" alt="A bolide falls, digs a crater and leaves ores behind" width="100%"></p>
+<p align="center"><sub>Real game footage. The players are simulated.</sub></p>
 
 Bolide drops a meteorite on your Paper or Folia server every now and then. Players get a warning and a boss bar with the distance. The rock falls, digs a crater, cools down, and its core can be mined. Ten minutes later the ground is back exactly as it was.
 
