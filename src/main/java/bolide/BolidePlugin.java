@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -57,6 +58,7 @@ public final class BolidePlugin extends JavaPlugin {
                 e -> e.registrar().register(command(), "Bolide events"));
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> bars.update(), 10, 10);
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> countdown(), 20, 20);
+        Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> noteSlowTicks(), 100, 100);
         Bukkit.getAsyncScheduler().runNow(this, t -> leftovers.read());
         Bukkit.getAsyncScheduler().runAtFixedRate(this, t -> journal.write(), 5, 5, TimeUnit.SECONDS);
     }
@@ -97,6 +99,14 @@ public final class BolidePlugin extends JavaPlugin {
         next.set(RETRY);
     }
 
+    /** The server keeps the length of its last hundred ticks. One line at most every five seconds. */
+    private void noteSlowTicks() {
+        if (!settings.journal()) return;
+        long[] slow = Arrays.stream(Bukkit.getServer().getTickTimes()).map(ns -> ns / 1_000_000).filter(ms -> ms > 50).toArray();
+        if (slow.length > 0) journal.note("tick_lent", "nombre", slow.length, "ms", Arrays.stream(slow).max().getAsLong(),
+                "phase", strike == null ? "aucune" : strike.phase().name());
+    }
+
     private void search(Location around, int warning, Audience asker) {
         if (strike != null || !searching.compareAndSet(false, true)) return;
         land(Site.near(this, around, settings.minDistance(), settings.maxDistance(), settings.radius()), around.getWorld(), warning, asker);
@@ -105,7 +115,8 @@ public final class BolidePlugin extends JavaPlugin {
     private void land(CompletableFuture<Site.Result> site, World world, int warning, Audience asker) {
         long asked = System.nanoTime();
         site.thenAccept(r -> {
-            journal.note(r.refusal() == null ? "terrain" : "refus", "cause", String.valueOf(r.refusal()), "essais_rates", r.refused(),
+            journal.note(r.refusal() == null ? "terrain" : "refus", "regle", "terrain naturel et dégagé",
+                    "cause", r.refusal() == null ? "aucune" : r.refusal().name().toLowerCase(), "essais_rates", r.refused(),
                     "par", asker == null ? "horaire" : "commande", "ms", (System.nanoTime() - asked) / 1_000_000);
             if (r.refusal() == null) {
                 strike = new Strike(this, world, r.ground(), warning);

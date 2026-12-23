@@ -44,9 +44,17 @@ final class Site {
             Material.SOUL_SAND, Material.SOUL_SOIL, Material.MAGMA_BLOCK, Material.DRIPSTONE_BLOCK,
             Material.PACKED_ICE, Material.ICE, Material.CRIMSON_NYLIUM, Material.WARPED_NYLIUM,
             Material.RAW_IRON_BLOCK, Material.RAW_COPPER_BLOCK, Material.CAVE_AIR);
-    private static final List<Tag<Material>> NATURAL_TAGS = List.of(Tag.DIRT, Tag.SAND, Tag.TERRACOTTA,
-            Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER, Tag.GRASS_BLOCKS, Tag.MUD, Tag.COAL_ORES, Tag.COPPER_ORES, Tag.IRON_ORES,
-            Tag.GOLD_ORES, Tag.REDSTONE_ORES, Tag.LAPIS_ORES, Tag.EMERALD_ORES, Tag.DIAMOND_ORES);
+    /** Grass, flowers, snow layers: things a bolide can go through. */
+    private static final Set<Material> CLEAR = EnumSet.noneOf(Material.class);
+
+    static {
+        for (Tag<Material> tag : List.of(Tag.DIRT, Tag.SAND, Tag.TERRACOTTA, Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER,
+                Tag.GRASS_BLOCKS, Tag.MUD, Tag.COAL_ORES, Tag.COPPER_ORES, Tag.IRON_ORES, Tag.GOLD_ORES, Tag.REDSTONE_ORES,
+                Tag.LAPIS_ORES, Tag.EMERALD_ORES, Tag.DIAMOND_ORES)) NATURAL.addAll(tag.getValues());
+        CLEAR.addAll(Tag.REPLACEABLE.getValues());
+        CLEAR.addAll(Tag.FLOWERS.getValues());
+        CLEAR.removeAll(Set.of(Material.WATER, Material.LAVA));
+    }
 
     /** Tries random spots between min and max blocks away. Never generates new chunks. */
     static CompletableFuture<Result> near(Plugin plugin, Location from, int min, int max, int radius) {
@@ -149,10 +157,10 @@ final class Site {
     }
 
     private static boolean clear(Material m) {
-        return m.isAir() || m != Material.WATER && m != Material.LAVA && Tag.REPLACEABLE.isTagged(m) || Tag.FLOWERS.isTagged(m);
+        return m.isAir() || CLEAR.contains(m);
     }
 
     private static boolean natural(Material m) {
-        return m.isAir() || NATURAL.contains(m) || NATURAL_TAGS.stream().anyMatch(t -> t.isTagged(m));
+        return m.isAir() || NATURAL.contains(m);
     }
 }

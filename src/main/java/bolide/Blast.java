@@ -151,7 +151,7 @@ final class Blast {
     /** Lifts part of the ground blocks on a ring, the next tick lifts a wider ring. */
     private void wave(double r) {
         World w = centre.getWorld();
-        int count = (int) (r * 2.6);
+        int count = (int) (r * 1.8);
         float height = (float) (0.75 * (1 - (r - radius) / 18));
         for (int i = 0; i < count; i++) {
             double a = Math.TAU * (i + random.nextDouble()) / count;

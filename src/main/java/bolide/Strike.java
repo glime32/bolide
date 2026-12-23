@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.LongSummaryStatistics;
@@ -67,6 +68,8 @@ final class Strike {
 
     private final Map<BlockPosition, BlockData> before = new LinkedHashMap<>();
     private final Map<BlockPosition, BlockData> after = new LinkedHashMap<>();
+    /** The bolide in the sky, around its centre. */
+    private final Map<BlockPosition, BlockData> body = new LinkedHashMap<>();
     private final List<BlockPosition> magma = new ArrayList<>();
     private int magmaAtFirst;
     private CompletableFuture<Void> saved;
@@ -109,7 +112,9 @@ final class Strike {
                 why = "erreur";
                 restoreNow();
             }
-            cost.computeIfAbsent(during, p -> new LongSummaryStatistics()).accept((System.nanoTime() - began) / 1000);
+            long took = (System.nanoTime() - began) / 1000;
+            cost.computeIfAbsent(during, p -> new LongSummaryStatistics()).accept(took);
+            if (took > 10_000) plugin.journal().note("etape_longue", "phase", during.name(), "reste_ticks", left, "ms", took / 1000);
             if (phase == Phase.OVER) report();
         }, 1, 1);
     }
@@ -126,7 +131,15 @@ final class Strike {
         left--;
         switch (phase) {
             case WARNING -> {
-                if (left <= Fall.TICKS) launch();
+                // a step per tick, so that none of them is long
+                switch (left - Fall.TICKS) {
+                    case 3 -> survey();
+                    case 2 -> crater = Crater.dig(ground, settings.radius(), (x, z) -> Site.top(world, x, z), random);
+                    case 1 -> readGround();
+                    case 0 -> launch();
+                    default -> {
+                    }
+                }
             }
             case FALLING -> {
                 if (fall.tick()) hit();
@@ -146,46 +159,53 @@ final class Strike {
         }
     }
 
-    /** Draws the crater, saves what it will replace and lets the bolide appear. */
-    private void launch() {
+    private void survey() {
         Site.Result site = Site.check(world, ground.blockX(), ground.blockZ(), settings.radius());
-        if (site.refusal() != null) {
-            burnUp("something was built there since the warning");
-            return;
-        }
-        crater = Crater.dig(site.ground(), settings.radius(), (x, z) -> Site.top(world, x, z), random);
-        Map<BlockPosition, BlockData> body = new LinkedHashMap<>();
-        Map<BlockPosition, Snapshot.Change> changes = new LinkedHashMap<>();
+        if (!ground.equals(site.ground())) burnUp("something was built there since the warning");
+    }
+
+    /** Notes what the crater will replace, and with what. */
+    private void readGround() {
+        Set<BlockPosition> changing = new HashSet<>();
         crater.parts().forEach((pos, part) -> {
             BlockData old = world.getBlockData(pos.blockX(), pos.blockY(), pos.blockZ());
             BlockData now = dress(part);
-            boolean ofCore = part == Crater.Part.SHELL || part == Crater.Part.HEART;
-            if (ofCore) {
+            if (part == Crater.Part.SHELL || part == Crater.Part.HEART) {
                 core.add(pos);
                 body.put(Position.block(pos.blockX() - crater.core().blockX(), pos.blockY() - crater.core().blockY(),
                         pos.blockZ() - crater.core().blockZ()), now);
             } else if (old.equals(now)) return;
-            boolean hot = now.getMaterial() == Material.MAGMA_BLOCK;
-            if (hot) magma.add(pos);
+            if (now.getMaterial() == Material.MAGMA_BLOCK) magma.add(pos);
             before.put(pos, old);
             after.put(pos, now);
-            changes.put(pos, new Snapshot.Change(old.getAsString(), ofCore || hot ? "" : now.getAsString()));
         });
         Collections.shuffle(magma, random);
         magmaAtFirst = magma.size();
-        save(new Snapshot(world.getUID(), changes));
+        changing.addAll(core);
+        changing.addAll(magma);
+        save(changing);
+    }
+
+    private void launch() {
         fall = new Fall(new Location(world, ground.blockX() + 0.5, crater.core().blockY() + 0.5, ground.blockZ() + 0.5), body, random);
         left = Fall.TICKS;
         phase = Phase.FALLING;
     }
 
-    private void save(Snapshot snapshot) {
+    /** @param changing blocks that will not stay as the crater first made them */
+    private void save(Set<BlockPosition> changing) {
         saved = new CompletableFuture<>();
         Bukkit.getAsyncScheduler().runNow(plugin, t -> {
             try {
-                snapshot.write(file);
+                // neither map changes any more, and writing states as text is slow enough to do it here
+                Map<BlockPosition, Snapshot.Change> changes = new LinkedHashMap<>();
+                before.forEach((pos, old) -> changes.put(pos, new Snapshot.Change(old.getAsString(),
+                        changing.contains(pos) ? "" : after.get(pos).getAsString())));
+                new Snapshot(world.getUID(), changes).write(file);
                 saved.complete(null);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
+                plugin.getLogger().log(Level.SEVERE, "Could not write " + file, e);
+                plugin.journal().error("sauvegarde", e);
                 saved.completeExceptionally(e);
             }
         });
@@ -356,6 +376,7 @@ final class Strike {
         this.why = why;
         plugin.getLogger().info("The bolide for " + place() + " burned up: " + why);
         broadcast("burned-up");
+        if (crater != null) plugin.forgetLater(file);
         finish();
     }
 
