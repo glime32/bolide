@@ -40,6 +40,7 @@ heart:              # the block in the middle, and the reward for breaking it
   block: raw_gold_block
   commands:
     - give <player> netherite_scrap 1
+journal: false      # true writes what the plugin does and why, to send with a bug report
 ```
 
 Players read every message in the language of their own client: English or French. To add a language, copy `lang/en.yml` to `lang/de.yml` and translate it.
