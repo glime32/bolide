@@ -15,8 +15,12 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.type.Light;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.util.BoundingBox;
 
 import java.io.IOException;
@@ -358,12 +362,14 @@ final class Strike {
         finish();
     }
 
-    /** Puts anyone caught in the returning ground back on top of it. */
+    /** Puts whatever is caught in the returning ground back on top of it: players, animals, boats, items, experience. */
     private void liftOut() {
         int r = Crater.reach(settings.radius());
-        for (var e : world.getNearbyEntities(BoundingBox.of(centre, r, r, r), e -> e instanceof LivingEntity)) {
+        for (Entity e : world.getNearbyEntities(BoundingBox.of(centre, r, r, r),
+                e -> e instanceof LivingEntity || e instanceof Item || e instanceof ExperienceOrb || e instanceof Vehicle)) {
             Location at = e.getLocation();
-            if (!at.getBlock().isSolid() && !((LivingEntity) e).getEyeLocation().getBlock().isSolid()) continue;
+            boolean headIn = e instanceof LivingEntity l && l.getEyeLocation().getBlock().isSolid();
+            if (!headIn && !at.getBlock().isSolid()) continue;
             at.setY(world.getHighestBlockYAt(at, HeightMap.MOTION_BLOCKING) + 1);
             e.teleportAsync(at);
         }
