@@ -1,0 +1,10 @@
+name: Bolide
+version: "${version}"
+main: bolide.BolidePlugin
+api-version: "26.3"
+folia-supported: true
+description: A meteorite event with a minable core and a crater that heals.
+permissions:
+  bolide.admin:
+    description: Use /bolide
+    default: op

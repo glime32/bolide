@@ -1,0 +1,56 @@
+# Durations: 45s, 10m, 2h
+# Durées : 45s, 10m, 2h
+
+# Where bolides may fall.
+# Mondes où un bolide peut tomber.
+worlds: [world]
+
+schedule:
+  # Time between two bolides. "off": only with /bolide launch.
+  # Temps entre deux bolides. « off » : seulement avec /bolide launch.
+  every: 90m
+  # Nothing falls below this number of players online.
+  # Rien ne tombe sous ce nombre de joueurs connectés.
+  players: 3
+  # Players are told this long before the impact.
+  # Les joueurs sont prévenus ce temps avant l'impact.
+  warning: 60s
+
+landing:
+  # "players": around someone picked at random. "spawn": around the world spawn.
+  # « players » : autour d'un joueur tiré au sort. « spawn » : autour du spawn.
+  around: players
+  min-distance: 80
+  max-distance: 200
+
+crater:
+  # 5 to 10 blocks.
+  # De 5 à 10 blocs.
+  radius: 7
+  # The core is too hot to mine for this long.
+  # Le noyau est trop chaud pour être miné pendant ce temps.
+  cools-in: 20s
+  # Then the ground comes back exactly as it was.
+  # Ensuite le terrain redevient exactement comme avant.
+  heals-after: 10m
+
+# Half hearts lost by players standing under the impact. 0: none.
+# Demi-cœurs perdus par les joueurs sous l'impact. 0 : aucun.
+damage: 6
+
+# What the core is made of. The number is the chance of each block.
+# Ce que contient le noyau. Le nombre est la chance de chaque bloc.
+core:
+  raw_iron_block: 30
+  raw_copper_block: 24
+  gold_ore: 18
+  redstone_ore: 12
+  emerald_ore: 8
+  diamond_ore: 8
+
+# The block in the middle of the core. Whoever breaks it triggers the commands.
+# Le bloc au centre du noyau. Le joueur qui le casse déclenche les commandes.
+heart:
+  block: raw_gold_block
+  commands:
+    - give <player> netherite_scrap 1
