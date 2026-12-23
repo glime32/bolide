@@ -137,7 +137,8 @@ final class Strike {
             case WARNING -> {
                 // small steps, so that no tick is long
                 int wait = left - Fall.TICKS;
-                if (wait == READING + 2) survey();
+                if (wait == READING + 3) askAgain();
+                else if (wait == READING + 2) survey();
                 else if (wait == READING + 1) dig();
                 else if (wait <= READING && wait > 0) readGround(wait);
                 else if (wait == 0) launch();
@@ -158,6 +159,10 @@ final class Strike {
             case OVER -> {
             }
         }
+    }
+
+    private void askAgain() {
+        if (!Claims.allow(world, ground, settings.radius())) burnUp("the land was claimed since the warning");
     }
 
     private void survey() {

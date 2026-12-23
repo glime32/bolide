@@ -4,6 +4,11 @@ main: bolide.BolidePlugin
 api-version: "26.3"
 folia-supported: true
 description: A meteorite event with a minable core and a crater that heals.
+dependencies:
+  server:
+    WorldEdit: {load: BEFORE, required: false, join-classpath: true}
+    WorldGuard: {load: BEFORE, required: false, join-classpath: true}
+    GriefPrevention: {load: BEFORE, required: false, join-classpath: true}
 permissions:
   bolide.admin:
     description: Use /bolide

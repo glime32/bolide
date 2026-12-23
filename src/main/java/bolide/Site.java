@@ -3,14 +3,12 @@ package bolide;
 import io.papermc.paper.math.BlockPosition;
 import io.papermc.paper.math.Position;
 import org.bukkit.Bukkit;
-import org.bukkit.ExplosionResult;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
@@ -107,7 +105,7 @@ final class Site {
             else Bukkit.getRegionScheduler().execute(plugin, world, x >> 4, z >> 4, () -> {
                 try {
                     Result r = check(world, x, z, radius);
-                    checked.complete(r.refusal() != null || allowed(world, r.ground(), radius) ? r : new Result(null, Refusal.PROTECTED));
+                    checked.complete(r.refusal() != null || Claims.allow(world, r.ground(), radius) ? r : new Result(null, Refusal.PROTECTED));
                 } catch (RuntimeException e) {
                     checked.completeExceptionally(e);
                 }
@@ -138,20 +136,6 @@ final class Site {
             }
         }
         return new Result(Position.block(x, centre, z), null);
-    }
-
-    /** Asks the claim plugins: they protect their land by editing or cancelling this event. */
-    private static boolean allowed(World world, BlockPosition ground, int radius) {
-        int reach = Crater.reach(radius);
-        List<Block> surface = new ArrayList<>();
-        for (int dx = -reach; dx <= reach; dx++)
-            for (int dz = -reach; dz <= reach; dz++)
-                if (dx * dx + dz * dz <= reach * reach)
-                    surface.add(world.getBlockAt(ground.blockX() + dx, top(world, ground.blockX() + dx, ground.blockZ() + dz), ground.blockZ() + dz));
-        int blocks = surface.size();
-        Block middle = world.getBlockAt(ground.blockX(), ground.blockY(), ground.blockZ());
-        var event = new BlockExplodeEvent(middle, middle.getState(), surface, 0, ExplosionResult.DESTROY);
-        return event.callEvent() && event.blockList().size() == blocks;
     }
 
     /** Highest block of the column that is not grass, a flower or a snow layer. */

@@ -12,7 +12,7 @@ No client mod, no resource pack, no other plugin needed. *[Version française pl
 ## Your map is safe
 
 - A bolide only lands on open, natural ground. Trees, water, and anything a player built within the crater make it look elsewhere.
-- Claim plugins keep the last word. Bolide announces the crater as an explosion before digging, and gives up if a plugin protects even one block of it.
+- Protected land stays untouched. Bolide asks WorldGuard and GriefPrevention whether a stranger could build there, and gives up for a single protected block. It asks again right before the fall. To any other protection plugin, it announces the crater as an explosion: those that keep explosions out keep bolides out too. Checked with WorldGuard 7.0.22, GriefPrevention 16.18.8 and SimpleClaimSystem 1.13.6.
 - The ground is saved to disk before the first block changes. If the server crashes with a crater open, it is closed at the next start.
 - Nothing can be placed, broken, pushed or flooded inside the crater, apart from the core. Nothing gets lost and nothing gets duplicated.
 - It never generates new chunks.
@@ -20,7 +20,7 @@ No client mod, no resource pack, no other plugin needed. *[Version française pl
 
 ## Install
 
-Paper or Folia 26.3, Java 25. Put `bolide-1.0.0.jar` in `plugins/` and restart. The default settings work as they are.
+Paper or Folia 26.3, Java 25. Put `bolide-1.0.1.jar` in `plugins/` and restart. The default settings work as they are.
 
 ## Configuration
 
@@ -75,11 +75,11 @@ Bolide fait tomber une météorite de temps en temps sur votre serveur Paper ou 
 
 Rien à installer côté joueur, ni pack de textures, ni autre plugin.
 
-**Votre carte ne risque rien.** Un bolide ne tombe que sur un terrain naturel et dégagé : un arbre, de l'eau ou une construction dans la zone, et il cherche ailleurs. Les plugins de protection gardent le dernier mot. Le terrain est enregistré sur le disque avant le premier bloc changé : si le serveur plante avec un cratère ouvert, il se referme au démarrage suivant. Dans le cratère, seul le noyau se casse, donc rien ne se perd et rien ne se duplique. Le plugin ne génère jamais de nouveaux chunks.
+**Votre carte ne risque rien.** Un bolide ne tombe que sur un terrain naturel et dégagé : un arbre, de l'eau ou une construction dans la zone, et il cherche ailleurs. Il ne touche pas aux terrains protégés : il demande à WorldGuard et à GriefPrevention si un inconnu pourrait y construire, et redemande juste avant la chute. Aux autres plugins de protection, il annonce le cratère comme une explosion : ceux qui bloquent les explosions chez eux bloquent aussi les bolides. Essayé avec WorldGuard 7.0.22, GriefPrevention 16.18.8 et SimpleClaimSystem 1.13.6. Le terrain est enregistré sur le disque avant le premier bloc changé : si le serveur plante avec un cratère ouvert, il se referme au démarrage suivant. Dans le cratère, seul le noyau se casse, donc rien ne se perd et rien ne se duplique. Le plugin ne génère jamais de nouveaux chunks.
 
 **Il est léger.** Mesuré avec huit joueurs simulés, sur Paper 26.3 et un Ryzen 7 5700X : 0,3 ms par tick en moyenne au moment le plus chargé. Le premier bolide après un redémarrage prend 14 ms dans son tick le plus long, les suivants 4 ms.
 
-**Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.0.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
+**Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.1.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
 
 **Commandes** (permission `bolide.admin`) : `/bolide` donne l'heure du prochain, `/bolide launch` en lance un près de vous, `/bolide launch here` là où vous êtes, `/bolide close` referme le cratère, `/bolide reload` relit la configuration.
 
