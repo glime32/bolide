@@ -35,7 +35,7 @@ final class Site {
 
     /** Blocks between the middle of the crater and the highest or lowest ground around it. */
     static final int MAX_SLOPE = 5;
-    private static final int TRIES = 40;
+    private static final int TRIES = 100;
 
     /** Ground that can be thrown out and left around the crater as it is. */
     private static final Set<Material> EARTH = EnumSet.of(Material.GRAVEL, Material.CLAY, Material.SANDSTONE,
@@ -122,11 +122,14 @@ final class Site {
         int centre = top(world, x, z);
         if (centre - depth - MAX_SLOPE <= world.getMinHeight() || centre + MAX_SLOPE + radius >= world.getMaxHeight())
             return new Result(null, Refusal.SHALLOW);
+        Refusal cover = cover(world.getBlockAt(x, centre, z));
+        if (cover != null) return new Result(null, cover);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 if (dx * dx + dz * dz > reach * reach) continue;
                 int top = top(world, x + dx, z + dz);
-                if (world.getBlockAt(x + dx, top + 1, z + dz).isLiquid()) return new Result(null, Refusal.WATER);
+                cover = cover(world.getBlockAt(x + dx, top, z + dz));
+                if (cover != null) return new Result(null, cover);
                 if (Math.abs(top - centre) > MAX_SLOPE) return new Result(null, Refusal.SLOPE);
                 for (int y = Math.min(top, centre - depth) - 2; y <= Math.max(top, centre) + radius; y++) {
                     Block b = world.getBlockAt(x + dx, y, z + dz);
@@ -136,6 +139,12 @@ final class Site {
             }
         }
         return new Result(Position.block(x, centre, z), null);
+    }
+
+    /** What stands on the ground here, if anything. Asked before the slope: a tall tree is not a steep hill. */
+    private static Refusal cover(Block highest) {
+        if (highest.isLiquid() || highest.getRelative(0, 1, 0).isLiquid()) return Refusal.WATER;
+        return natural(highest.getType()) ? null : Refusal.BUILD;
     }
 
     /** Highest block of the column that is not grass, a flower or a snow layer. */

@@ -2,18 +2,22 @@ package bolide;
 
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Directional;
+import org.bukkit.entity.FallingBlock;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
@@ -23,6 +27,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.world.StructureGrowEvent;
+import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
 
@@ -66,6 +71,13 @@ final class Guard implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void place(BlockPlaceEvent e) {
         keep(e.getBlock(), e);
+        // the head of a bed can reach in from outside
+        if (e instanceof BlockMultiPlaceEvent both) both.getReplacedBlockStates().forEach(s -> keep(s.getBlock(), e));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void dispense(BlockDispenseEvent e) {
+        if (e.getBlock().getBlockData() instanceof Directional d) keep(e.getBlock().getRelative(d.getFacing()), e);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -120,7 +132,11 @@ final class Guard implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void mob(EntityChangeBlockEvent e) {
-        keep(e.getBlock(), e);
+        if (!guarded(e.getBlock())) return;
+        e.setCancelled(true);
+        // sand falling in from above would vanish instead of landing
+        if (e.getEntity() instanceof FallingBlock f && !e.getTo().isAir() && f.getDropItem())
+            f.getWorld().dropItemNaturally(f.getLocation(), new ItemStack(f.getBlockData().getMaterial()));
     }
 
     @EventHandler(ignoreCancelled = true)
