@@ -25,6 +25,7 @@ import org.bukkit.util.BoundingBox;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -45,6 +46,7 @@ final class Strike {
 
     enum Phase { WARNING, FALLING, HOT, OPEN, HEALING, OVER }
 
+    private static final int READING = 10;
     private static final int CARVE_TICKS = 6;
     private static final int HEAL_TICKS = 160;
     private static final Map<Material, Integer> BURNT = Map.of(Material.BLACKSTONE, 60, Material.MAGMA_BLOCK, 25, Material.SMOOTH_BASALT, 15);
@@ -71,6 +73,7 @@ final class Strike {
     private final Map<BlockPosition, BlockData> after = new LinkedHashMap<>();
     /** The bolide in the sky, around its centre. */
     private final Map<BlockPosition, BlockData> body = new LinkedHashMap<>();
+    private ArrayDeque<BlockPosition> unread;
     private final List<BlockPosition> magma = new ArrayList<>();
     private int magmaAtFirst;
     private CompletableFuture<Void> saved;
@@ -132,15 +135,12 @@ final class Strike {
         left--;
         switch (phase) {
             case WARNING -> {
-                // a step per tick, so that none of them is long
-                switch (left - Fall.TICKS) {
-                    case 3 -> survey();
-                    case 2 -> crater = Crater.dig(ground, settings.radius(), (x, z) -> Site.top(world, x, z), random);
-                    case 1 -> readGround();
-                    case 0 -> launch();
-                    default -> {
-                    }
-                }
+                // small steps, so that no tick is long
+                int wait = left - Fall.TICKS;
+                if (wait == READING + 2) survey();
+                else if (wait == READING + 1) dig();
+                else if (wait <= READING && wait > 0) readGround(wait);
+                else if (wait == 0) launch();
             }
             case FALLING -> {
                 if (fall.tick()) hit();
@@ -165,26 +165,35 @@ final class Strike {
         if (!ground.equals(site.ground())) burnUp("something was built there since the warning");
     }
 
-    /** Notes what the crater will replace, and with what. */
-    private void readGround() {
-        Set<BlockPosition> changing = new HashSet<>();
-        crater.parts().forEach((pos, part) -> {
-            BlockData old = world.getBlockData(pos.blockX(), pos.blockY(), pos.blockZ());
-            BlockData now = dress(pos, part);
-            if (part == Crater.Part.SHELL || part == Crater.Part.HEART) {
-                core.add(pos);
-                body.put(Position.block(pos.blockX() - crater.core().blockX(), pos.blockY() - crater.core().blockY(),
-                        pos.blockZ() - crater.core().blockZ()), now);
-            } else if (old.equals(now)) return;
-            if (now.getMaterial() == Material.MAGMA_BLOCK) magma.add(pos);
-            before.put(pos, old);
-            after.put(pos, now);
-        });
+    /** From here on, nobody can touch the ground of the crater. */
+    private void dig() {
+        crater = Crater.dig(ground, settings.radius(), (x, z) -> Site.top(world, x, z), random);
+        unread = new ArrayDeque<>(crater.parts().keySet());
+    }
+
+    /** Notes what the crater will replace, and with what: a share of it per tick, then all of it goes to disk. */
+    private void readGround(int ticks) {
+        for (int n = Math.ceilDiv(unread.size(), ticks); n > 0; n--) read(unread.pop());
+        if (!unread.isEmpty()) return;
         Collections.shuffle(magma, random);
         magmaAtFirst = magma.size();
-        changing.addAll(core);
+        Set<BlockPosition> changing = new HashSet<>(core);
         changing.addAll(magma);
         save(changing);
+    }
+
+    private void read(BlockPosition pos) {
+        Crater.Part part = crater.parts().get(pos);
+        BlockData old = world.getBlockData(pos.blockX(), pos.blockY(), pos.blockZ());
+        BlockData now = dress(pos, part);
+        if (part == Crater.Part.SHELL || part == Crater.Part.HEART) {
+            core.add(pos);
+            body.put(Position.block(pos.blockX() - crater.core().blockX(), pos.blockY() - crater.core().blockY(),
+                    pos.blockZ() - crater.core().blockZ()), now);
+        } else if (old.equals(now)) return;
+        if (now.getMaterial() == Material.MAGMA_BLOCK) magma.add(pos);
+        before.put(pos, old);
+        after.put(pos, now);
     }
 
     private void launch() {
