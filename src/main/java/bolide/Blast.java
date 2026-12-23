@@ -151,8 +151,9 @@ final class Blast {
             if (!within(x, z)) continue;
             int y = Site.top(w, x, z);
             if (Math.abs(y - centre.getBlockY()) > 6) continue;
-            // the game reads the first speed as how much smaller to draw the puff
-            w.spawnParticle(Particle.EXPLOSION, x + 0.5, y + 1.2, z + 0.5, 0, 0.5 + step * 0.13, 0, 0, 1, null, true);
+            // the game reads the first speed as how much smaller to draw the puff. Lower, the ground would cut it in half
+            double smaller = 0.5 + step * 0.13;
+            w.spawnParticle(Particle.EXPLOSION, x + 0.5, y + 2.6 - smaller * 0.75, z + 0.5, 0, smaller, 0, 0, 1, null, true);
             if (i % 2 == 0) w.spawnParticle(Particle.DUST_PILLAR, x + 0.5, y + 1, z + 0.5, 8, 0.4, 0, 0.4, 0, w.getBlockData(x, y, z), true);
         }
     }
