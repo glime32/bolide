@@ -29,7 +29,7 @@ import java.util.random.RandomGenerator;
 final class Blast {
 
     private static final int STEP = 3;
-    private static final int WAVE = 7;
+    private static final int WAVE = 5;
     private static final double GRAVITY = 0.055;
 
     private static final class Rock {
@@ -143,8 +143,8 @@ final class Blast {
     /** The blast running along the ground, on a wider ring every tick. */
     private void wave(int step) {
         World w = centre.getWorld();
-        double r = radius * 0.7 + 2.2 * step;
-        int count = (int) (r * 1.3);
+        double r = radius * 0.7 + 2 * step;
+        int count = (int) (r * 1.8);
         for (int i = 0; i < count; i++) {
             double a = Math.TAU * (i + random.nextDouble()) / count;
             int x = centre.getBlockX() + (int) Math.round(Math.cos(a) * r), z = centre.getBlockZ() + (int) Math.round(Math.sin(a) * r);
