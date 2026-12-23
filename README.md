@@ -16,7 +16,7 @@ No client mod, no resource pack, no other plugin needed. *[Version française pl
 - The ground is saved to disk before the first block changes. If the server crashes with a crater open, it is closed at the next start.
 - Nothing can be placed, broken, pushed or flooded inside the crater, apart from the core. Nothing gets lost and nothing gets duplicated.
 - It never generates new chunks.
-- It is light. Measured with eight simulated players on Paper 26.3 and a Ryzen 7 5700X: 0.3 ms per tick on average at the busiest moment. The first bolide after a restart takes 23 ms in its longest tick, the next ones 4 ms.
+- It is light. Measured with eight simulated players on Paper 26.3 and a Ryzen 7 5700X: 0.3 ms per tick on average at the busiest moment. The first bolide after a restart takes 14 ms in its longest tick, the next ones 4 ms.
 
 ## Install
 
@@ -77,7 +77,7 @@ Rien à installer côté joueur, ni pack de textures, ni autre plugin.
 
 **Votre carte ne risque rien.** Un bolide ne tombe que sur un terrain naturel et dégagé : un arbre, de l'eau ou une construction dans la zone, et il cherche ailleurs. Les plugins de protection gardent le dernier mot. Le terrain est enregistré sur le disque avant le premier bloc changé : si le serveur plante avec un cratère ouvert, il se referme au démarrage suivant. Dans le cratère, seul le noyau se casse, donc rien ne se perd et rien ne se duplique. Le plugin ne génère jamais de nouveaux chunks.
 
-**Il est léger.** Mesuré avec huit joueurs simulés, sur Paper 26.3 et un Ryzen 7 5700X : 0,3 ms par tick en moyenne au moment le plus chargé. Le premier bolide après un redémarrage prend 23 ms dans son tick le plus long, les suivants 4 ms.
+**Il est léger.** Mesuré avec huit joueurs simulés, sur Paper 26.3 et un Ryzen 7 5700X : 0,3 ms par tick en moyenne au moment le plus chargé. Le premier bolide après un redémarrage prend 14 ms dans son tick le plus long, les suivants 4 ms.
 
 **Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.0.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
 

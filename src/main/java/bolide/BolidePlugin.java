@@ -60,6 +60,8 @@ public final class BolidePlugin extends JavaPlugin {
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> countdown(), 20, 20);
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> noteSlowTicks(), 100, 100);
         Bukkit.getAsyncScheduler().runNow(this, t -> leftovers.read());
+        Location spawn = Bukkit.getWorlds().getFirst().getSpawnLocation();
+        Bukkit.getRegionScheduler().execute(this, spawn, () -> Fall.warmUp(spawn));
         Bukkit.getAsyncScheduler().runAtFixedRate(this, t -> journal.write(), 5, 5, TimeUnit.SECONDS);
     }
 

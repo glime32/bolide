@@ -2,6 +2,7 @@ package bolide;
 
 import io.papermc.paper.math.BlockPosition;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
@@ -54,6 +55,16 @@ final class Fall {
             }), new Vector3f(o.blockX() - 0.5f, o.blockY() - 0.5f, o.blockZ() - 0.5f)));
         });
         place(0, 0);
+    }
+
+    /**
+     * The first block state and the first display of a server load a lot of code, a tenth of a second in all.
+     * Done at startup, on an entity that never joins the world, it does not fall on the players.
+     */
+    static void warmUp(Location at) {
+        BlockDisplay d = at.getWorld().createEntity(at, BlockDisplay.class);
+        d.setBlock(Material.BLACKSTONE.createBlockData());
+        d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(1), new Quaternionf()));
     }
 
     /** Blocks closed in on all six sides cannot be seen, whichever way the bolide turns. */
