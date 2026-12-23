@@ -92,8 +92,10 @@ final class Leftovers implements Listener {
         CompletableFuture.allOf(parts.toArray(CompletableFuture[]::new)).whenComplete((v, error) -> {
             if (error != null) {
                 plugin.getLogger().log(Level.SEVERE, "Could not close the crater of " + file.getFileName() + ", will try again at the next start", error);
+                plugin.journal().error("reprise", error);
                 return;
             }
+            plugin.journal().note("reprise", "blocs_remis", putBack.get(), "blocs_suivis", snapshot.blocks().size());
             if (putBack.get() > 0)
                 plugin.getLogger().info("Closed a crater left open by the last stop: " + putBack + " blocks put back (" + file.getFileName() + ")");
             plugin.forget(file);

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 record Settings(List<String> worlds, int every, int minPlayers, int warning,
                 boolean aroundPlayers, int minDistance, int maxDistance,
                 int radius, int coolsIn, int healsAfter, double damage,
-                Map<Material, Integer> core, Material heart, List<String> heartCommands) {
+                Map<Material, Integer> core, Material heart, List<String> heartCommands, boolean journal) {
 
     private static final Pattern DURATION = Pattern.compile("(\\d+)\\s*([smh]?)");
 
@@ -38,7 +38,7 @@ record Settings(List<String> worlds, int every, int minPlayers, int warning,
                 !"spawn".equalsIgnoreCase(c.getString("landing.around")), min, Math.max(min + 16, c.getInt("landing.max-distance")),
                 Math.clamp(c.getInt("crater.radius"), 5, 10), Math.max(3, duration(c, "crater.cools-in", log)),
                 Math.max(10, duration(c, "crater.heals-after", log)), Math.max(0, c.getDouble("damage")),
-                core, heart, c.getStringList("heart.commands"));
+                core, heart, c.getStringList("heart.commands"), c.getBoolean("journal"));
     }
 
     private static int duration(FileConfiguration c, String path, Logger log) {

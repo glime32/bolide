@@ -24,8 +24,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.LongSummaryStatistics;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -74,6 +76,10 @@ final class Strike {
     private Fall fall;
     private Blast blast;
 
+    /** For the journal: why it ended, and the time spent per tick in microseconds. */
+    private String why = "temps";
+    private final Map<Phase, LongSummaryStatistics> cost = new EnumMap<>(Phase.class);
+
     Strike(BolidePlugin plugin, World world, BlockPosition ground, int warning) {
         this.plugin = plugin;
         this.settings = plugin.settings();
@@ -89,15 +95,30 @@ final class Strike {
     void start() {
         tickets(true);
         plugin.getLogger().info("A bolide will hit " + place() + " in " + left / 20 + " s");
+        plugin.journal().note("partie_debut", "monde", world.getName(), "x", ground.blockX(), "y", ground.blockY(), "z", ground.blockZ(),
+                "alerte_s", left / 20, "joueurs", Bukkit.getOnlinePlayers().size());
         broadcast("announce", Messages.time(left / 20), Messages.arg("x", ground.blockX()), Messages.arg("z", ground.blockZ()));
         task = Bukkit.getRegionScheduler().runAtFixedRate(plugin, centre, t -> {
+            long began = System.nanoTime();
+            Phase during = phase;
             try {
                 tick();
             } catch (RuntimeException e) {
                 plugin.getLogger().log(Level.SEVERE, "Bolide stopped, the ground goes back to how it was", e);
+                plugin.journal().error("partie", e);
+                why = "erreur";
                 restoreNow();
             }
+            cost.computeIfAbsent(during, p -> new LongSummaryStatistics()).accept((System.nanoTime() - began) / 1000);
+            if (phase == Phase.OVER) report();
         }, 1, 1);
+    }
+
+    private void report() {
+        Map<String, String> ms = new LinkedHashMap<>();
+        cost.forEach((p, c) -> ms.put(p.name().toLowerCase(), "%.2f en moyenne, %.2f au plus".formatted(c.getAverage() / 1000, c.getMax() / 1000.0)));
+        plugin.journal().note("partie_fin", "cause", why, "minerais_au_depart", oresAtFirst, "minerais_restants", ores.size(),
+                "joueurs", Bukkit.getOnlinePlayers().size(), "ms_par_tick", ms);
     }
 
     private void tick() {
@@ -198,6 +219,7 @@ final class Strike {
         phase = Phase.HOT;
         carve();
         plugin.getLogger().info("Impact on " + place() + ", " + before.size() + " blocks replaced");
+        plugin.journal().note("impact", "blocs", before.size(), "debris", Math.min(34, debris.size()));
         broadcast("impact", Messages.time(left / 20));
     }
 
@@ -242,6 +264,7 @@ final class Strike {
         left = settings.healsAfter() * 20;
         clock = left;
         phase = Phase.OPEN;
+        plugin.journal().note("noyau_ouvert", "minerais", oresAtFirst, "reste_s", left / 20);
         broadcast("open");
     }
 
@@ -265,6 +288,7 @@ final class Strike {
         ores.remove(p);
         if (p.equals(crater.core())) {
             plugin.getLogger().info(player.getName() + " took the heart of the bolide");
+            plugin.journal().note("coeur", "apres_s", (clock - left) / 20, "minerais_restants", ores.size());
             broadcast("heart", Messages.arg("player", player.getName()));
             world.playSound(centre, Sound.UI_TOAST_CHALLENGE_COMPLETE, SoundCategory.PLAYERS, 1.5f, 1);
             Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
@@ -272,7 +296,9 @@ final class Strike {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("<player>", player.getName()));
             });
         }
-        if (ores.isEmpty()) left = Math.min(left, 200);
+        if (!ores.isEmpty()) return;
+        left = Math.min(left, 200);
+        why = "noyau vide";
     }
 
     private static BlockPosition position(Block b) {
@@ -282,7 +308,10 @@ final class Strike {
     /** Closes the crater ahead of time, or calls the bolide off if it has not appeared yet. */
     void close() {
         if (phase == Phase.WARNING) burnUp("called off");
-        else if (phase == Phase.HOT || phase == Phase.OPEN) heal();
+        else if (phase == Phase.HOT || phase == Phase.OPEN) {
+            why = "commande";
+            heal();
+        }
     }
 
     private void heal() {
@@ -324,6 +353,7 @@ final class Strike {
     }
 
     private void burnUp(String why) {
+        this.why = why;
         plugin.getLogger().info("The bolide for " + place() + " burned up: " + why);
         broadcast("burned-up");
         finish();

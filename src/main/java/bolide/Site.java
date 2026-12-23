@@ -14,8 +14,11 @@ import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -25,7 +28,11 @@ final class Site {
 
     enum Refusal { WATER, BUILD, SLOPE, SHALLOW, PROTECTED, UNLOADED }
 
-    record Result(BlockPosition ground, Refusal refusal) {
+    /** @param refused how often each reason came up before this result, for near() */
+    record Result(BlockPosition ground, Refusal refusal, Map<Refusal, Integer> refused) {
+        Result(BlockPosition ground, Refusal refusal) {
+            this(ground, refusal, Map.of());
+        }
     }
 
     /** Blocks between the middle of the crater and the highest or lowest ground around it. */
@@ -44,14 +51,15 @@ final class Site {
     /** Tries random spots between min and max blocks away. Never generates new chunks. */
     static CompletableFuture<Result> near(Plugin plugin, Location from, int min, int max, int radius) {
         CompletableFuture<Result> found = new CompletableFuture<>();
-        attempt(plugin, from, min, max, radius, TRIES, Refusal.UNLOADED, found);
+        attempt(plugin, from, min, max, radius, TRIES, new EnumMap<>(Refusal.class), found);
         return found;
     }
 
-    private static void attempt(Plugin plugin, Location from, int min, int max, int radius, int left, Refusal last,
+    private static void attempt(Plugin plugin, Location from, int min, int max, int radius, int left, Map<Refusal, Integer> refused,
                                 CompletableFuture<Result> found) {
         if (left == 0) {
-            found.complete(new Result(null, last));
+            Refusal usual = Collections.max(refused.entrySet(), Map.Entry.comparingByValue()).getKey();
+            found.complete(new Result(null, usual, refused));
             return;
         }
         var random = ThreadLocalRandom.current();
@@ -59,8 +67,11 @@ final class Site {
         int x = from.getBlockX() + (int) (Math.cos(angle) * distance), z = from.getBlockZ() + (int) (Math.sin(angle) * distance);
         at(plugin, from.getWorld(), x, z, radius).whenComplete((r, e) -> {
             if (e != null) found.completeExceptionally(e);
-            else if (r.refusal() == null) found.complete(r);
-            else attempt(plugin, from, min, max, radius, left - 1, r.refusal() == Refusal.UNLOADED ? last : r.refusal(), found);
+            else if (r.refusal() == null) found.complete(new Result(r.ground(), null, refused));
+            else {
+                refused.merge(r.refusal(), 1, Integer::sum);
+                attempt(plugin, from, min, max, radius, left - 1, refused, found);
+            }
         });
     }
 

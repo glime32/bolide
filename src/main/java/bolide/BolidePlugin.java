@@ -38,12 +38,16 @@ public final class BolidePlugin extends JavaPlugin {
     private final AtomicBoolean searching = new AtomicBoolean();
     private final AtomicInteger next = new AtomicInteger();
     private final Set<Path> closed = ConcurrentHashMap.newKeySet();
+    private Journal journal;
     private Bars bars;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        journal = new Journal(getDataPath().resolve("journaux"), getPluginMeta().getVersion(), getLogger());
         load();
+        journal.note("demarrage", "serveur", Bukkit.getName() + " " + Bukkit.getMinecraftVersion(), "rayon", settings.radius(),
+                "toutes_les_s", settings.every(), "joueurs_min", settings.minPlayers(), "autour", settings.aroundPlayers() ? "joueurs" : "spawn");
         bars = new Bars(this);
         Leftovers leftovers = new Leftovers(this);
         getServer().getPluginManager().registerEvents(bars, this);
@@ -54,10 +58,13 @@ public final class BolidePlugin extends JavaPlugin {
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> bars.update(), 10, 10);
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> countdown(), 20, 20);
         Bukkit.getAsyncScheduler().runNow(this, t -> leftovers.read());
+        Bukkit.getAsyncScheduler().runAtFixedRate(this, t -> journal.write(), 5, 5, TimeUnit.SECONDS);
     }
 
     @Override
     public void onDisable() {
+        journal.note("arret", "phase", strike == null ? "aucune" : strike.phase().name());
+        journal.write();
         if (strike != null) strike.abandon();
         // the server saves its worlds right after this
         closed.forEach(this::forget);
@@ -68,6 +75,7 @@ public final class BolidePlugin extends JavaPlugin {
     private void load() {
         reloadConfig();
         settings = Settings.read(getConfig(), getLogger());
+        journal.on(settings.journal());
         next.set(settings.every());
         Messages.load(this);
     }
@@ -95,7 +103,10 @@ public final class BolidePlugin extends JavaPlugin {
     }
 
     private void land(CompletableFuture<Site.Result> site, World world, int warning, Audience asker) {
+        long asked = System.nanoTime();
         site.thenAccept(r -> {
+            journal.note(r.refusal() == null ? "terrain" : "refus", "cause", String.valueOf(r.refusal()), "essais_rates", r.refused(),
+                    "par", asker == null ? "horaire" : "commande", "ms", (System.nanoTime() - asked) / 1_000_000);
             if (r.refusal() == null) {
                 strike = new Strike(this, world, r.ground(), warning);
                 strike.start();
@@ -107,6 +118,7 @@ public final class BolidePlugin extends JavaPlugin {
         }).whenComplete((v, error) -> {
             if (error != null) {
                 getLogger().log(Level.SEVERE, "Could not launch a bolide", error);
+                journal.error("lancement", error);
                 strike = null;
             }
             searching.set(false);
@@ -196,6 +208,10 @@ public final class BolidePlugin extends JavaPlugin {
 
     Strike strike() {
         return strike;
+    }
+
+    Journal journal() {
+        return journal;
     }
 
     Path craters() {

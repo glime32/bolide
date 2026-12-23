@@ -54,3 +54,9 @@ heart:
   block: raw_gold_block
   commands:
     - give <player> netherite_scrap 1
+
+# For bug reports: writes what the plugin does and why in plugins/Bolide/journaux/.
+# Never a player name, an address or a message.
+# Pour signaler un bug : écrit ce que fait le plugin, et pourquoi, dans plugins/Bolide/journaux/.
+# Jamais un pseudo, une adresse ni un message.
+journal: false
