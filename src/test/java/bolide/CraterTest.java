@@ -20,7 +20,7 @@ class CraterTest {
     @ValueSource(ints = {5, 6, 7, 8, 9, 10})
     void everythingStaysInsideTheProtectedZone(int radius) {
         for (int seed = 0; seed < 200; seed++) {
-            Crater c = Crater.dig(GROUND, radius, (x, z) -> 64 + Math.floorMod(x + z, 3), new Random(seed));
+            Crater c = Crater.dig(GROUND, radius, (x, z) -> 64 - Site.MAX_SLOPE + Math.floorMod(x + z, 2 * Site.MAX_SLOPE + 1), new Random(seed));
             for (BlockPosition p : c.parts().keySet())
                 assertTrue(c.covers(p.blockX(), p.blockY(), p.blockZ()), () -> p + " is outside, radius " + radius);
         }

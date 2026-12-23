@@ -13,6 +13,7 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
@@ -48,7 +49,7 @@ final class Blast {
     private final List<Bump> bumps = new ArrayList<>();
     private int age;
 
-    Blast(Location centre, int radius, List<BlockData> debris, double damage, RandomGenerator random) {
+    Blast(Plugin plugin, Location centre, int radius, List<BlockData> debris, double damage, RandomGenerator random) {
         this.centre = centre;
         this.radius = radius;
         this.random = random;
@@ -64,7 +65,7 @@ final class Blast {
                     Math.cos(a) * 0.12, random.nextDouble(0.05, 0.3), Math.sin(a) * 0.12, 1, null, true);
         }
         debris.forEach(this::throwRock);
-        shake(damage);
+        shake(plugin, damage);
     }
 
     private void throwRock(BlockData data) {
@@ -97,19 +98,28 @@ final class Blast {
         r.display.setTransformation(new Transformation(q.transform(new Vector3f(-0.5f)).add(p), q, new Vector3f(1), new Quaternionf()));
     }
 
-    private void shake(double damage) {
-        double reach = radius + 30;
-        for (Entity e : centre.getWorld().getNearbyEntities(centre, reach, reach, reach, e -> e instanceof LivingEntity)) {
-            Vector away = e.getLocation().toVector().subtract(centre.toVector());
-            double distance = away.length();
-            if (e instanceof Player p) p.sendHurtAnimation(p.getYaw());
-            if (distance > radius + 5) continue;
-            away.setY(0);
-            if (away.lengthSquared() < 0.01) away.setX(1);
-            double force = 1 - distance / (radius + 6);
-            e.setVelocity(away.normalize().multiply(0.8 + force).setY(0.5 + force * 0.6));
-            if (damage > 0) ((LivingEntity) e).damage(damage * force);
-        }
+    private void shake(Plugin plugin, double damage) {
+        World w = centre.getWorld();
+        // on Folia, players nearby may belong to another region
+        for (Player p : Bukkit.getOnlinePlayers()) p.getScheduler().run(plugin, t -> {
+            if (!p.getWorld().equals(w) || p.getLocation().distance(centre) > radius + 30) return;
+            p.sendHurtAnimation(p.getYaw());
+            push(p, damage);
+        }, null);
+        int reach = Crater.reach(radius);
+        for (Entity e : w.getNearbyEntities(centre, reach, reach, reach, e -> e instanceof LivingEntity && !(e instanceof Player)))
+            push((LivingEntity) e, damage);
+    }
+
+    private void push(LivingEntity e, double damage) {
+        Vector away = e.getLocation().toVector().subtract(centre.toVector());
+        double distance = away.length();
+        if (distance > radius + 5) return;
+        away.setY(0);
+        if (away.lengthSquared() < 0.01) away.setX(1);
+        double force = 1 - distance / (radius + 6);
+        e.setVelocity(away.normalize().multiply(0.8 + force).setY(0.5 + force * 0.6));
+        if (damage > 0) e.damage(damage * force);
     }
 
     /** One tick. Returns true when nothing is moving any more. */

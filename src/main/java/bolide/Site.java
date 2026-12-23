@@ -23,11 +23,13 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Looks for open, natural, unprotected ground. */
 final class Site {
 
-    enum Refusal { WATER, BUILD, SLOPE, PROTECTED, UNLOADED }
+    enum Refusal { WATER, BUILD, SLOPE, SHALLOW, PROTECTED, UNLOADED }
 
     record Result(BlockPosition ground, Refusal refusal) {
     }
 
+    /** Blocks between the middle of the crater and the highest or lowest ground around it. */
+    static final int MAX_SLOPE = 5;
     private static final int TRIES = 40;
 
     private static final Set<Material> NATURAL = EnumSet.of(Material.GRAVEL, Material.CLAY, Material.SANDSTONE,
@@ -80,7 +82,8 @@ final class Site {
             if (missing != null) checked.complete(new Result(null, Refusal.UNLOADED));
             else Bukkit.getRegionScheduler().execute(plugin, world, x >> 4, z >> 4, () -> {
                 try {
-                    checked.complete(check(world, x, z, radius));
+                    Result r = check(world, x, z, radius);
+                    checked.complete(r.refusal() != null || allowed(world, r.ground(), radius) ? r : new Result(null, Refusal.PROTECTED));
                 } catch (RuntimeException e) {
                     checked.completeExceptionally(e);
                 }
@@ -95,28 +98,36 @@ final class Site {
         if (!Bukkit.isOwnedByCurrentRegion(world, x - reach >> 4, z - reach >> 4, x + reach >> 4, z + reach >> 4))
             return new Result(null, Refusal.UNLOADED);
         int centre = top(world, x, z);
-        if (centre - depth - 3 <= world.getMinHeight() || centre + radius >= world.getMaxHeight()) return new Result(null, Refusal.SLOPE);
-        List<Block> area = new ArrayList<>();
+        if (centre - depth - MAX_SLOPE <= world.getMinHeight() || centre + MAX_SLOPE + radius >= world.getMaxHeight())
+            return new Result(null, Refusal.SHALLOW);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 if (dx * dx + dz * dz > reach * reach) continue;
                 int top = top(world, x + dx, z + dz);
                 if (world.getBlockAt(x + dx, top + 1, z + dz).isLiquid()) return new Result(null, Refusal.WATER);
-                if (Math.abs(top - centre) > 3) return new Result(null, Refusal.SLOPE);
-                for (int y = centre - depth - 2; y <= Math.max(top, centre) + radius; y++) {
+                if (Math.abs(top - centre) > MAX_SLOPE) return new Result(null, Refusal.SLOPE);
+                for (int y = Math.min(top, centre - depth) - 2; y <= Math.max(top, centre) + radius; y++) {
                     Block b = world.getBlockAt(x + dx, y, z + dz);
                     if (b.isLiquid()) return new Result(null, Refusal.WATER);
                     if (y > top ? !clear(b.getType()) : !natural(b.getType())) return new Result(null, Refusal.BUILD);
-                    if (y <= top + 1) area.add(b);
                 }
             }
         }
-        Block middle = world.getBlockAt(x, centre, z);
-        int blocks = area.size();
-        // Claim plugins protect their land by editing or cancelling this event.
-        var event = new BlockExplodeEvent(middle, middle.getState(), area, 0, ExplosionResult.DESTROY);
-        if (!event.callEvent() || event.blockList().size() < blocks) return new Result(null, Refusal.PROTECTED);
         return new Result(Position.block(x, centre, z), null);
+    }
+
+    /** Asks the claim plugins: they protect their land by editing or cancelling this event. */
+    private static boolean allowed(World world, BlockPosition ground, int radius) {
+        int reach = Crater.reach(radius);
+        List<Block> surface = new ArrayList<>();
+        for (int dx = -reach; dx <= reach; dx++)
+            for (int dz = -reach; dz <= reach; dz++)
+                if (dx * dx + dz * dz <= reach * reach)
+                    surface.add(world.getBlockAt(ground.blockX() + dx, top(world, ground.blockX() + dx, ground.blockZ() + dz), ground.blockZ() + dz));
+        int blocks = surface.size();
+        Block middle = world.getBlockAt(ground.blockX(), ground.blockY(), ground.blockZ());
+        var event = new BlockExplodeEvent(middle, middle.getState(), surface, 0, ExplosionResult.DESTROY);
+        return event.callEvent() && event.blockList().size() == blocks;
     }
 
     /** Highest block of the column that is not grass, a flower or a snow layer. */

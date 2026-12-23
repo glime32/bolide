@@ -23,7 +23,7 @@ record Settings(List<String> worlds, int every, int minPlayers, int warning,
     static Settings read(FileConfiguration c, Logger log) {
         Map<Material, Integer> core = new LinkedHashMap<>();
         ConfigurationSection ores = c.getConfigurationSection("core");
-        for (String name : ores.getKeys(false)) {
+        for (String name : ores == null ? List.<String>of() : ores.getKeys(false)) {
             Material m = Material.matchMaterial(name);
             if (m == null || !m.isBlock() || !m.isSolid()) log.warning("core: \"" + name + "\" is not a solid block, ignored");
             else if (ores.getInt(name) > 0) core.put(m, ores.getInt(name));
@@ -36,7 +36,7 @@ record Settings(List<String> worlds, int every, int minPlayers, int warning,
         return new Settings(c.getStringList("worlds"),
                 duration(c, "schedule.every", log), c.getInt("schedule.players"), Math.max(3, duration(c, "schedule.warning", log)),
                 !"spawn".equalsIgnoreCase(c.getString("landing.around")), min, Math.max(min + 16, c.getInt("landing.max-distance")),
-                Math.clamp(c.getInt("crater.radius"), 5, 10), duration(c, "crater.cools-in", log),
+                Math.clamp(c.getInt("crater.radius"), 5, 10), Math.max(3, duration(c, "crater.cools-in", log)),
                 Math.max(10, duration(c, "crater.heals-after", log)), Math.max(0, c.getDouble("damage")),
                 core, heart, c.getStringList("heart.commands"));
     }

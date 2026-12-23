@@ -2,7 +2,6 @@ package bolide;
 
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -49,16 +48,19 @@ final class Guard implements Listener {
     public void breaks(BlockBreakEvent e) {
         Strike s = plugin.strike();
         if (s == null || !s.guards(e.getBlock())) return;
-        Player p = e.getPlayer();
-        boolean ore = s.isOre(e.getBlock());
-        if (s.mined(p, e.getBlock())) {
-            if (ore) return;
+        if (!s.minable(e.getBlock())) {
+            e.setCancelled(true);
+            if (s.phase() == Strike.Phase.HOT) e.getPlayer().sendActionBar(Messages.of("too-hot", Messages.time(s.secondsLeft())));
+        } else if (!s.isOre(e.getBlock())) {
             e.setDropItems(false);
             e.setExpToDrop(0);
-            return;
         }
-        e.setCancelled(true);
-        if (s.phase() == Strike.Phase.HOT) p.sendActionBar(Messages.of("too-hot", Messages.time(s.secondsLeft())));
+    }
+
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
+    public void broken(BlockBreakEvent e) {
+        Strike s = plugin.strike();
+        if (s != null && s.guards(e.getBlock())) s.mined(e.getPlayer(), e.getBlock());
     }
 
     @EventHandler(ignoreCancelled = true)

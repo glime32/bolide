@@ -6,8 +6,6 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.math.BlockPosition;
-import io.papermc.paper.math.Position;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.audience.Audience;
 import org.bukkit.Bukkit;
@@ -20,22 +18,26 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
-import java.util.stream.Stream;
 
 public final class BolidePlugin extends JavaPlugin {
+
+    private static final int RETRY = 60;
 
     private volatile Settings settings;
     private volatile Strike strike;
     private final AtomicBoolean searching = new AtomicBoolean();
     private final AtomicInteger next = new AtomicInteger();
+    private final Set<Path> closed = ConcurrentHashMap.newKeySet();
     private Bars bars;
 
     @Override
@@ -43,18 +45,22 @@ public final class BolidePlugin extends JavaPlugin {
         saveDefaultConfig();
         load();
         bars = new Bars(this);
+        Leftovers leftovers = new Leftovers(this);
         getServer().getPluginManager().registerEvents(bars, this);
+        getServer().getPluginManager().registerEvents(leftovers, this);
         getServer().getPluginManager().registerEvents(new Guard(this), this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
                 e -> e.registrar().register(command(), "Bolide events"));
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> bars.update(), 10, 10);
         Bukkit.getGlobalRegionScheduler().runAtFixedRate(this, t -> countdown(), 20, 20);
-        Bukkit.getAsyncScheduler().runNow(this, t -> closeOldCraters());
+        Bukkit.getAsyncScheduler().runNow(this, t -> leftovers.read());
     }
 
     @Override
     public void onDisable() {
         if (strike != null) strike.abandon();
+        // the server saves its worlds right after this
+        closed.forEach(this::forget);
         bars.clear();
         Messages.close();
     }
@@ -66,21 +72,21 @@ public final class BolidePlugin extends JavaPlugin {
         Messages.load(this);
     }
 
+    /** Once a second. */
     private void countdown() {
         if (settings.every() == 0 || strike != null || next.get() > 0 && next.decrementAndGet() > 0) return;
-        List<World> worlds = settings.worlds().stream().map(Bukkit::getWorld).filter(w -> w != null).toList();
+        List<World> worlds = settings.worlds().stream().map(Bukkit::getWorld).filter(Objects::nonNull).toList();
         if (worlds.isEmpty() || Bukkit.getOnlinePlayers().size() < settings.minPlayers()) return;
-        List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
-        players.removeIf(p -> !worlds.contains(p.getWorld()));
         if (settings.aroundPlayers()) {
+            List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
+            players.removeIf(p -> !worlds.contains(p.getWorld()));
             if (players.isEmpty()) return;
             Player p = players.get(ThreadLocalRandom.current().nextInt(players.size()));
             p.getScheduler().run(this, t -> search(p.getLocation(), settings.warning(), null), null);
         } else {
             search(worlds.get(ThreadLocalRandom.current().nextInt(worlds.size())).getSpawnLocation(), settings.warning(), null);
         }
-        // only counts if the search fails
-        next.set(60);
+        next.set(RETRY);
     }
 
     private void search(Location around, int warning, Audience asker) {
@@ -89,13 +95,19 @@ public final class BolidePlugin extends JavaPlugin {
     }
 
     private void land(CompletableFuture<Site.Result> site, World world, int warning, Audience asker) {
-        site.whenComplete((r, error) -> {
-            if (error != null) getLogger().log(Level.SEVERE, "Search for a landing site failed", error);
-            else if (r.refusal() == null) {
+        site.thenAccept(r -> {
+            if (r.refusal() == null) {
                 strike = new Strike(this, world, r.ground(), warning);
                 strike.start();
             } else if (asker != null) {
                 asker.sendMessage(Messages.of("command-no-site", Messages.piece("reason", "reason-" + r.refusal().name().toLowerCase())));
+            } else {
+                getLogger().info("No open ground for a bolide (" + r.refusal().name().toLowerCase() + "), next try in " + RETRY + " s");
+            }
+        }).whenComplete((v, error) -> {
+            if (error != null) {
+                getLogger().log(Level.SEVERE, "Could not launch a bolide", error);
+                strike = null;
             }
             searching.set(false);
         });
@@ -107,53 +119,19 @@ public final class BolidePlugin extends JavaPlugin {
         next.set(settings.every());
     }
 
-    /** Craters left open by a stop or a crash. */
-    private void closeOldCraters() {
-        if (!Files.isDirectory(craters())) return;
-        try (Stream<Path> files = Files.list(craters())) {
-            for (Path file : files.filter(f -> f.toString().endsWith(".dat")).toList()) close(file);
-        } catch (IOException e) {
-            getLogger().log(Level.SEVERE, "Could not read " + craters(), e);
-        }
+    /** Waits for the server's own autosave: a crash before it would bring the open crater back. */
+    void forgetLater(Path file) {
+        closed.add(file);
+        Bukkit.getAsyncScheduler().runDelayed(this, t -> forget(file), 15, TimeUnit.MINUTES);
     }
 
-    private void close(Path file) throws IOException {
-        Snapshot old = Snapshot.read(file);
-        World world = Bukkit.getWorld(old.world());
-        if (world == null) {
-            getLogger().warning(file.getFileName() + ": its world is not loaded, crater kept for later");
-            return;
+    void forget(Path file) {
+        closed.remove(file);
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            getLogger().warning("Could not delete " + file + ": " + e.getMessage());
         }
-        Set<BlockPosition> chunks = new HashSet<>();
-        old.blocks().keySet().forEach(p -> chunks.add(Position.block(p.blockX() >> 4, 0, p.blockZ() >> 4)));
-        List<CompletableFuture<Void>> closed = new ArrayList<>();
-        for (BlockPosition c : chunks) {
-            closed.add(world.getChunkAtAsync(c.blockX(), c.blockZ()).thenCompose(chunk -> {
-                CompletableFuture<Void> done = new CompletableFuture<>();
-                Bukkit.getRegionScheduler().execute(this, world, c.blockX(), c.blockZ(), () -> {
-                    old.blocks().forEach((p, state) -> {
-                        if (p.blockX() >> 4 == c.blockX() && p.blockZ() >> 4 == c.blockZ())
-                            world.getBlockAt(p.blockX(), p.blockY(), p.blockZ()).setBlockData(Bukkit.createBlockData(state), false);
-                    });
-                    done.complete(null);
-                });
-                return done;
-            }));
-        }
-        CompletableFuture.allOf(closed.toArray(CompletableFuture[]::new)).whenComplete((v, error) -> {
-            if (error != null) {
-                getLogger().log(Level.SEVERE, "Could not close the crater of " + file.getFileName(), error);
-                return;
-            }
-            getLogger().info("Closed a crater left open by the last stop (" + file.getFileName() + ")");
-            Bukkit.getAsyncScheduler().runNow(this, t -> {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException e) {
-                    getLogger().warning("Could not delete " + file);
-                }
-            });
-        });
     }
 
     private LiteralCommandNode<CommandSourceStack> command() {
@@ -168,8 +146,8 @@ public final class BolidePlugin extends JavaPlugin {
                         .then(warning(false)))
                 .then(Commands.literal("close").executes(c -> {
                     Strike s = strike;
-                    if (s != null) Bukkit.getRegionScheduler().execute(this, s.centre(), s::heal);
-                    c.getSource().getSender().sendMessage(Messages.of(s == null ? "command-nothing" : "command-skipped"));
+                    if (s != null) Bukkit.getRegionScheduler().execute(this, s.centre(), s::close);
+                    c.getSource().getSender().sendMessage(Messages.of(s == null ? "command-nothing" : "command-closing"));
                     return Command.SINGLE_SUCCESS;
                 }))
                 .then(Commands.literal("reload").executes(c -> {

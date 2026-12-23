@@ -1,0 +1,79 @@
+<p align="center"><img src="docs/banner.png" alt="Bolide" width="100%"></p>
+
+<p align="center"><img src="docs/demo.gif" alt="A bolide falls, digs a crater and leaves ores behind" width="100%"></p>
+
+Bolide drops a meteorite on your Paper or Folia server every now and then. Players get a warning and a boss bar with the distance. The rock falls, digs a crater, cools down, and its core can be mined. Ten minutes later the ground is back exactly as it was.
+
+No client mod, no resource pack, no other plugin needed. *[Version française plus bas.](#français)*
+
+## Your map is safe
+
+- A bolide only lands on open, natural ground. Trees, water, and anything a player built within the crater make it look elsewhere.
+- Claim plugins keep the last word. Bolide announces the crater as an explosion before digging, and gives up if a plugin protects even one block of it.
+- The ground is saved to disk before the first block changes. If the server crashes with a crater open, it is closed at the next start.
+- Nothing can be placed, broken, pushed or flooded inside the crater, apart from the core. Nothing gets lost and nothing gets duplicated.
+- It never generates new chunks.
+
+## Install
+
+Paper or Folia 26.3, Java 25. Put `bolide-1.0.0.jar` in `plugins/` and restart. The default settings work as they are.
+
+## Configuration
+
+```yaml
+schedule:
+  every: 90m        # "off": only with /bolide launch
+  players: 3        # nothing falls below this number of players online
+  warning: 60s
+landing:
+  around: players   # or spawn
+  min-distance: 80
+  max-distance: 200
+crater:
+  radius: 7         # 5 to 10
+  cools-in: 20s
+  heals-after: 10m
+core:               # what the core is made of, with the chance of each block
+  raw_iron_block: 30
+  diamond_ore: 8
+heart:              # the block in the middle, and the reward for breaking it
+  block: raw_gold_block
+  commands:
+    - give <player> netherite_scrap 1
+```
+
+Players read every message in the language of their own client: English or French. To add a language, copy `lang/en.yml` to `lang/de.yml` and translate it.
+
+| Command | Needs `bolide.admin` |
+|---|---|
+| `/bolide` | time until the next one |
+| `/bolide launch [10s]` | one near you, after a shorter warning if you give one |
+| `/bolide launch here` | one right where you stand |
+| `/bolide close` | close the crater now |
+| `/bolide reload` | read the configuration again |
+
+## Build
+
+`./gradlew build`. The jar is in `build/libs/`.
+
+## Commissions
+
+I write custom plugins for Minecraft servers. Contact: [glime32.github.io/portfolio](https://glime32.github.io/portfolio).
+
+MIT licence.
+
+---
+
+## Français
+
+Bolide fait tomber une météorite de temps en temps sur votre serveur Paper ou Folia. Les joueurs sont prévenus et voient la distance dans une barre en haut de l'écran. Le rocher tombe, creuse un cratère, refroidit, et son noyau se mine. Dix minutes plus tard, le terrain est exactement comme avant.
+
+Rien à installer côté joueur, ni pack de textures, ni autre plugin.
+
+**Votre carte ne risque rien.** Un bolide ne tombe que sur un terrain naturel et dégagé : un arbre, de l'eau ou une construction dans la zone, et il cherche ailleurs. Les plugins de protection gardent le dernier mot. Le terrain est enregistré sur le disque avant le premier bloc changé : si le serveur plante avec un cratère ouvert, il se referme au démarrage suivant. Dans le cratère, seul le noyau se casse, donc rien ne se perd et rien ne se duplique. Le plugin ne génère jamais de nouveaux chunks.
+
+**Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.0.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
+
+**Commandes** (permission `bolide.admin`) : `/bolide` donne l'heure du prochain, `/bolide launch` en lance un près de vous, `/bolide launch here` là où vous êtes, `/bolide close` referme le cratère, `/bolide reload` relit la configuration.
+
+J'écris des plugins sur mesure pour serveurs Minecraft : [glime32.github.io/portfolio](https://glime32.github.io/portfolio).

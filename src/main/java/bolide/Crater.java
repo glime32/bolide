@@ -79,6 +79,7 @@ record Crater(BlockPosition ground, BlockPosition core, int radius, Map<BlockPos
     boolean covers(int x, int y, int z) {
         int dx = x - ground.blockX(), dz = z - ground.blockZ(), reach = reach(radius);
         return dx * dx + dz * dz <= reach * reach
-                && y >= ground.blockY() - depth(radius) - 3 && y <= ground.blockY() + radius;
+                && y >= ground.blockY() - Math.max(depth(radius) + 3, Site.MAX_SLOPE)
+                && y <= ground.blockY() + Site.MAX_SLOPE + 3;
     }
 }
