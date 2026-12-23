@@ -34,14 +34,12 @@ final class Fall {
     private final Location centre;
     private final double dirX, dirZ;
     private final Vector3f axis;
-    private final RandomGenerator random;
     private final List<Piece> pieces = new ArrayList<>();
     private int age;
 
     /** @param body blocks around the centre of the core, as they will look on the ground */
     Fall(Location centre, Map<BlockPosition, BlockData> body, RandomGenerator random) {
         this.centre = centre;
-        this.random = random;
         double angle = random.nextDouble(Math.TAU);
         dirX = Math.cos(angle);
         dirZ = Math.sin(angle);
@@ -98,16 +96,14 @@ final class Fall {
 
     private void trail(double t) {
         World w = centre.getWorld();
-        Vector3f p = position(t);
-        Location at = centre.clone().add(p.x, p.y, p.z);
-        double r = 1.3;
-        w.spawnParticle(Particle.FLAME, at, 40, r, r, r, 0.04, null, true);
-        w.spawnParticle(Particle.LAVA, at, 3, r, r, r, 0, null, true);
-        w.spawnParticle(Particle.LARGE_SMOKE, at, 25, r, r, r, 0.03, null, true);
-        for (int i = 0; i < 4; i++) {
-            Vector3f q = position(t - random.nextDouble());
-            w.spawnParticle(Particle.CAMPFIRE_SIGNAL_SMOKE, centre.clone().add(q.x + random.nextGaussian() * 0.8,
-                    q.y + random.nextGaussian() * 0.8, q.z + random.nextGaussian() * 0.8), 0, dirX * 0.04, 0.02, dirZ * 0.04, 1, null, true);
+        // it covers more than two blocks a tick: three puffs on the way make one trail
+        for (int i = 0; i < 3; i++) {
+            Vector3f p = position(t - i / 3.0);
+            Location at = centre.clone().add(p.x, p.y, p.z);
+            w.spawnParticle(Particle.FLAME, at, 16, 0.9, 0.9, 0.9, 0.02, null, true);
+            w.spawnParticle(Particle.LARGE_SMOKE, at, 9, 0.8, 0.8, 0.8, 0.01, null, true);
+            w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 4, 0.6, 0.6, 0.6, 0.01, null, true);
+            if (i == 0) w.spawnParticle(Particle.LAVA, at, 3, 1, 1, 1, 0, null, true);
         }
     }
 

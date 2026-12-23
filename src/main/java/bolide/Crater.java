@@ -13,7 +13,8 @@ import java.util.random.RandomGenerator;
 /** The shape of a crater, worked out in full before a single block is touched. */
 record Crater(BlockPosition ground, BlockPosition core, int radius, Map<BlockPosition, Part> parts) {
 
-    enum Part { AIR, FLOOR, WALL, RIM, SHELL, HEART, GLOW }
+    /** From the middle outwards: BURNT, BAKED, WALL, then the RIM. SHELL and HEART are the bolide. */
+    enum Part { AIR, BURNT, BAKED, WALL, RIM, SHELL, HEART, GLOW }
 
     /** Farthest column that can change, for a given radius. */
     static int reach(int radius) {
@@ -39,14 +40,16 @@ record Crater(BlockPosition ground, BlockPosition core, int radius, Map<BlockPos
                 double d = Math.hypot(dx, dz) / edge;
                 if (d < 1) {
                     int floor = Math.min(surface, ground.blockY() - (int) Math.round(depth(radius) * (1 - d * d)));
-                    parts.put(Position.block(x, floor, z), d < 0.62 ? Part.FLOOR : Part.WALL);
+                    // a little noise, so that the colours run into each other instead of changing on a circle
+                    double heat = d + random.nextGaussian() * 0.06;
+                    parts.put(Position.block(x, floor, z), heat < 0.5 ? Part.BURNT : heat < 0.75 ? Part.BAKED : Part.WALL);
                     for (int y = floor + 1; y <= surface + 2; y++) parts.put(Position.block(x, y, z), Part.AIR);
                 } else if (d < 1 + 1.3 / radius) {
                     parts.put(Position.block(x, surface, z), Part.RIM);
-                    boolean raised = random.nextInt(4) > 0;
+                    boolean raised = Math.sin(4 * angle + p2) + 0.5 * Math.sin(9 * angle + p1) > -0.7;
                     parts.put(Position.block(x, surface + 1, z), raised ? Part.RIM : Part.AIR);
                     parts.put(Position.block(x, surface + 2, z), Part.AIR);
-                } else if (d < 1 + 2.6 / radius && random.nextInt(5) < 2) {
+                } else if (d < 1 + 2.6 / radius && Math.sin(8 * angle + p1) > random.nextDouble(-0.4, 0.8)) {
                     parts.put(Position.block(x, surface, z), Part.RIM);
                     parts.put(Position.block(x, surface + 1, z), Part.AIR);
                     parts.put(Position.block(x, surface + 2, z), Part.AIR);

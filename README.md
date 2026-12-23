@@ -1,8 +1,10 @@
 <p align="center"><img src="docs/banner.png" alt="Bolide" width="100%"></p>
 
-<p align="center"><img src="docs/demo.gif" alt="A bolide falls, digs a crater and leaves ores behind" width="100%"></p>
+<p align="center"><img src="docs/demo.webp" alt="A bolide falls, digs a crater and leaves ores behind" width="100%"></p>
 
 Bolide drops a meteorite on your Paper or Folia server every now and then. Players get a warning and a boss bar with the distance. The rock falls, digs a crater, cools down, and its core can be mined. Ten minutes later the ground is back exactly as it was.
+
+The crater is made of your own ground: earth in a meadow, sandstone in a desert, stone on a mountain.
 
 No client mod, no resource pack, no other plugin needed. *[Version française plus bas.](#français)*
 
@@ -67,7 +69,7 @@ MIT licence.
 
 ## Français
 
-Bolide fait tomber une météorite de temps en temps sur votre serveur Paper ou Folia. Les joueurs sont prévenus et voient la distance dans une barre en haut de l'écran. Le rocher tombe, creuse un cratère, refroidit, et son noyau se mine. Dix minutes plus tard, le terrain est exactement comme avant.
+Bolide fait tomber une météorite de temps en temps sur votre serveur Paper ou Folia. Les joueurs sont prévenus et voient la distance dans une barre en haut de l'écran. Le rocher tombe, creuse un cratère, refroidit, et son noyau se mine. Dix minutes plus tard, le terrain est exactement comme avant. Le cratère prend la matière de votre sol : de la terre dans une prairie, du grès dans un désert, de la pierre sur une montagne.
 
 Rien à installer côté joueur, ni pack de textures, ni autre plugin.
 

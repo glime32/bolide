@@ -43,11 +43,8 @@ final class Strike {
 
     private static final int CARVE_TICKS = 6;
     private static final int HEAL_TICKS = 160;
-    private static final Map<Material, Integer> FLOOR = Map.of(Material.BLACKSTONE, 45, Material.SMOOTH_BASALT, 20,
-            Material.COBBLED_DEEPSLATE, 20, Material.MAGMA_BLOCK, 15);
-    private static final Map<Material, Integer> WALL = Map.of(Material.TUFF, 35, Material.COBBLED_DEEPSLATE, 30,
-            Material.COARSE_DIRT, 25, Material.BLACKSTONE, 10);
-    private static final Map<Material, Integer> RIM = Map.of(Material.COARSE_DIRT, 50, Material.TUFF, 30, Material.PACKED_MUD, 20);
+    private static final Map<Material, Integer> BURNT = Map.of(Material.BLACKSTONE, 60, Material.MAGMA_BLOCK, 25, Material.SMOOTH_BASALT, 15);
+    private static final Map<Material, Integer> BAKED = Map.of(Material.SMOOTH_BASALT, 45, Material.COBBLED_DEEPSLATE, 35, Material.BLACKSTONE, 20);
     private static final Map<Material, Integer> CRUST = Map.of(Material.BLACKSTONE, 40, Material.MAGMA_BLOCK, 38, Material.SMOOTH_BASALT, 22);
 
     private final BolidePlugin plugin;
@@ -169,7 +166,7 @@ final class Strike {
         Set<BlockPosition> changing = new HashSet<>();
         crater.parts().forEach((pos, part) -> {
             BlockData old = world.getBlockData(pos.blockX(), pos.blockY(), pos.blockZ());
-            BlockData now = dress(part);
+            BlockData now = dress(pos, part);
             if (part == Crater.Part.SHELL || part == Crater.Part.HEART) {
                 core.add(pos);
                 body.put(Position.block(pos.blockX() - crater.core().blockX(), pos.blockY() - crater.core().blockY(),
@@ -211,12 +208,13 @@ final class Strike {
         });
     }
 
-    private BlockData dress(Crater.Part part) {
+    private BlockData dress(BlockPosition p, Crater.Part part) {
         return switch (part) {
             case AIR -> Material.AIR.createBlockData();
-            case FLOOR -> Settings.pick(FLOOR, random).createBlockData();
-            case WALL -> Settings.pick(WALL, random).createBlockData();
-            case RIM -> Settings.pick(RIM, random).createBlockData();
+            case BURNT -> Settings.pick(BURNT, random).createBlockData();
+            case BAKED -> Settings.pick(BAKED, random).createBlockData();
+            case WALL -> (random.nextInt(4) == 0 ? Material.TUFF : Site.dugUp(world, p.blockX(), p.blockY(), p.blockZ())).createBlockData();
+            case RIM -> Site.dugUp(world, p.blockX(), p.blockY(), p.blockZ()).createBlockData();
             case SHELL, HEART -> Settings.pick(CRUST, random).createBlockData();
             case GLOW -> Material.LIGHT.createBlockData(d -> ((Light) d).setLevel(12));
         };
@@ -237,7 +235,6 @@ final class Strike {
         left = settings.coolsIn() * 20;
         clock = left;
         phase = Phase.HOT;
-        carve();
         plugin.getLogger().info("Impact on " + place() + ", " + before.size() + " blocks replaced");
         plugin.journal().note("impact", "blocs", before.size(), "debris", Math.min(34, debris.size()));
         broadcast("impact", Messages.time(left / 20));
@@ -248,7 +245,7 @@ final class Strike {
     }
 
     private void carve() {
-        int until = Math.min(queue.size(), (int) Math.ceil(queue.size() * (clock - left + 1.0) / CARVE_TICKS));
+        int until = Math.min(queue.size(), Math.ceilDiv(queue.size() * (clock - left), CARVE_TICKS));
         for (; done < until; done++) put(queue.get(done).getKey(), queue.get(done).getValue());
     }
 

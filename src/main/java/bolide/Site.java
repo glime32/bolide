@@ -39,18 +39,23 @@ final class Site {
     static final int MAX_SLOPE = 5;
     private static final int TRIES = 40;
 
-    private static final Set<Material> NATURAL = EnumSet.of(Material.GRAVEL, Material.CLAY, Material.SANDSTONE,
-            Material.RED_SANDSTONE, Material.SNOW_BLOCK, Material.POWDER_SNOW, Material.CALCITE, Material.END_STONE,
-            Material.SOUL_SAND, Material.SOUL_SOIL, Material.MAGMA_BLOCK, Material.DRIPSTONE_BLOCK,
-            Material.PACKED_ICE, Material.ICE, Material.CRIMSON_NYLIUM, Material.WARPED_NYLIUM,
-            Material.RAW_IRON_BLOCK, Material.RAW_COPPER_BLOCK, Material.CAVE_AIR);
+    /** Ground that can be thrown out and left around the crater as it is. */
+    private static final Set<Material> EARTH = EnumSet.of(Material.GRAVEL, Material.CLAY, Material.SANDSTONE,
+            Material.RED_SANDSTONE, Material.SNOW_BLOCK, Material.CALCITE, Material.END_STONE, Material.SOUL_SAND,
+            Material.SOUL_SOIL, Material.DRIPSTONE_BLOCK, Material.PACKED_ICE);
+    private static final Set<Material> NATURAL = EnumSet.of(Material.POWDER_SNOW, Material.MAGMA_BLOCK, Material.ICE,
+            Material.CRIMSON_NYLIUM, Material.WARPED_NYLIUM, Material.RAW_IRON_BLOCK, Material.RAW_COPPER_BLOCK, Material.CAVE_AIR);
     /** Grass, flowers, snow layers: things a bolide can go through. */
     private static final Set<Material> CLEAR = EnumSet.noneOf(Material.class);
 
     static {
-        for (Tag<Material> tag : List.of(Tag.DIRT, Tag.SAND, Tag.TERRACOTTA, Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER,
-                Tag.GRASS_BLOCKS, Tag.MUD, Tag.COAL_ORES, Tag.COPPER_ORES, Tag.IRON_ORES, Tag.GOLD_ORES, Tag.REDSTONE_ORES,
-                Tag.LAPIS_ORES, Tag.EMERALD_ORES, Tag.DIAMOND_ORES)) NATURAL.addAll(tag.getValues());
+        for (Tag<Material> tag : List.of(Tag.SAND, Tag.TERRACOTTA, Tag.BASE_STONE_OVERWORLD, Tag.BASE_STONE_NETHER, Tag.MUD))
+            EARTH.addAll(tag.getValues());
+        // what is hidden inside could not be put back
+        EARTH.removeAll(Set.of(Material.SUSPICIOUS_SAND, Material.SUSPICIOUS_GRAVEL));
+        NATURAL.addAll(EARTH);
+        for (Tag<Material> tag : List.of(Tag.DIRT, Tag.GRASS_BLOCKS, Tag.COAL_ORES, Tag.COPPER_ORES, Tag.IRON_ORES, Tag.GOLD_ORES,
+                Tag.REDSTONE_ORES, Tag.LAPIS_ORES, Tag.EMERALD_ORES, Tag.DIAMOND_ORES)) NATURAL.addAll(tag.getValues());
         CLEAR.addAll(Tag.REPLACEABLE.getValues());
         CLEAR.addAll(Tag.FLOWERS.getValues());
         CLEAR.removeAll(Set.of(Material.WATER, Material.LAVA));
@@ -154,6 +159,12 @@ final class Site {
         int y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
         while (y > world.getMinHeight() && clear(world.getType(x, y, z))) y--;
         return y;
+    }
+
+    /** What comes out of the ground in this column: earth under grass, sandstone in a desert, stone on a mountain. */
+    static Material dugUp(World world, int x, int y, int z) {
+        Material under = world.getType(x, Math.min(y, top(world, x, z)) - 2, z);
+        return EARTH.contains(under) ? under : Material.COARSE_DIRT;
     }
 
     private static boolean clear(Material m) {
