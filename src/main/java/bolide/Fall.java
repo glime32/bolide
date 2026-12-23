@@ -46,13 +46,24 @@ final class Fall {
         dirX = Math.cos(angle);
         dirZ = Math.sin(angle);
         axis = new Vector3f((float) dirZ, 0.35f, (float) -dirX).normalize();
-        body.forEach((o, data) -> pieces.add(new Piece(centre.getWorld().spawn(centre, BlockDisplay.class, d -> {
-            d.setPersistent(false);
-            d.setBlock(data);
-            d.setBrightness(new Display.Brightness(15, 15));
-            d.setViewRange(16);
-        }), new Vector3f(o.blockX() - 0.5f, o.blockY() - 0.5f, o.blockZ() - 0.5f))));
+        body.forEach((o, data) -> {
+            if (hidden(o, body)) return;
+            pieces.add(new Piece(centre.getWorld().spawn(centre, BlockDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setBlock(data);
+                d.setBrightness(new Display.Brightness(15, 15));
+                d.setViewRange(16);
+            }), new Vector3f(o.blockX() - 0.5f, o.blockY() - 0.5f, o.blockZ() - 0.5f)));
+        });
         place(0, 0);
+    }
+
+    /** Blocks closed in on all six sides cannot be seen, whichever way the bolide turns. */
+    private static boolean hidden(BlockPosition o, Map<BlockPosition, BlockData> body) {
+        for (int side = -1; side <= 1; side += 2)
+            if (!body.containsKey(o.offset(side, 0, 0)) || !body.containsKey(o.offset(0, side, 0)) || !body.containsKey(o.offset(0, 0, side)))
+                return false;
+        return true;
     }
 
     /** Where the bolide is at a given age, from the impact point. */
