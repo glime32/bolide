@@ -106,7 +106,8 @@ final class Site {
                 try {
                     Result r = check(world, x, z, radius);
                     checked.complete(r.refusal() != null || Claims.allow(world, r.ground(), radius) ? r : new Result(null, Refusal.PROTECTED));
-                } catch (RuntimeException e) {
+                } catch (RuntimeException | LinkageError e) {
+                    // the second is a protection plugin in a version we do not know
                     checked.completeExceptionally(e);
                 }
             });

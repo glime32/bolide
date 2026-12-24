@@ -38,11 +38,17 @@ record Settings(List<String> worlds, int every, int minPlayers, int warning,
                 !"spawn".equalsIgnoreCase(c.getString("landing.around")), min, Math.max(min + 16, c.getInt("landing.max-distance")),
                 Math.clamp(c.getInt("crater.radius"), 5, 10), Math.max(3, duration(c, "crater.cools-in", log)),
                 Math.max(10, duration(c, "crater.heals-after", log)), Math.max(0, c.getDouble("damage")),
-                core, heart, c.getStringList("heart.commands"), c.getBoolean("journal"));
+                core, heart, commands(c), c.getBoolean("journal"));
+    }
+
+    /** An emptied list is no reward at all, not the example that comes with the plugin. */
+    private static List<String> commands(FileConfiguration c) {
+        return c.contains("heart", true) && !c.contains("heart.commands", true) ? List.of() : c.getStringList("heart.commands");
     }
 
     private static int duration(FileConfiguration c, String path, Logger log) {
-        String text = c.getString(path, "");
+        // a line left out is not a mistake: it has the value of the example
+        String text = c.getString(path);
         int seconds = seconds(text);
         if (seconds < 0) {
             log.warning(path + ": \"" + text + "\" is not a duration, using the default");

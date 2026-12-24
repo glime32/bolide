@@ -7,8 +7,10 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.TileState;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.WorldLoadEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -57,6 +59,19 @@ final class Leftovers implements Listener {
         closeIn(e.getWorld());
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void unloaded(WorldUnloadEvent e) {
+        Strike s = plugin.strike();
+        if (s == null || !s.world().equals(e.getWorld())) return;
+        Path file = s.worldCloses();
+        if (file == null) return;
+        try {
+            waiting.put(file, Snapshot.read(file));
+        } catch (IOException error) {
+            plugin.getLogger().log(Level.SEVERE, "Could not read " + file, error);
+        }
+    }
+
     private void closeIn(World world) {
         waiting.forEach((file, snapshot) -> {
             if (snapshot.world().equals(world.getUID()) && waiting.remove(file, snapshot)) close(file, snapshot, world);
@@ -98,7 +113,7 @@ final class Leftovers implements Listener {
             plugin.journal().note("reprise", "blocs_remis", putBack.get(), "blocs_suivis", snapshot.blocks().size());
             if (putBack.get() > 0)
                 plugin.getLogger().info("Closed a crater left open by the last stop: " + putBack + " blocks put back (" + file.getFileName() + ")");
-            plugin.forget(file);
+            plugin.forgetLater(file);
         });
     }
 }

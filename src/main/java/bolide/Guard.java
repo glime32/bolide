@@ -1,9 +1,11 @@
 package bolide;
 
+import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Directional;
 import org.bukkit.entity.FallingBlock;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,8 +28,11 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.List;
 
@@ -35,9 +40,26 @@ import java.util.List;
 final class Guard implements Listener {
 
     private final BolidePlugin plugin;
+    private final NamespacedKey inside;
 
     Guard(BolidePlugin plugin) {
         this.plugin = plugin;
+        inside = new NamespacedKey(plugin, "inside");
+    }
+
+    /** The ground may be back before they are: whoever leaves from the pit is looked at when they return. */
+    @EventHandler
+    public void quit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        if (guarded(p.getLocation().getBlock())) p.getPersistentDataContainer().set(inside, PersistentDataType.BOOLEAN, true);
+    }
+
+    @EventHandler
+    public void join(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        if (!p.getPersistentDataContainer().has(inside)) return;
+        p.getPersistentDataContainer().remove(inside);
+        p.getScheduler().run(plugin, t -> Strike.liftOut(p), null);
     }
 
     private boolean guarded(Block b) {

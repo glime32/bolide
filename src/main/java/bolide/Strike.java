@@ -342,8 +342,10 @@ final class Strike {
 
     /** Closes the crater ahead of time, or calls the bolide off if it has not appeared yet. */
     void close() {
-        if (phase == Phase.WARNING) burnUp("called off");
-        else if (phase == Phase.HOT || phase == Phase.OPEN) {
+        if (phase == Phase.WARNING || phase == Phase.FALLING) {
+            if (fall != null) fall.remove();
+            burnUp("called off");
+        } else if (phase == Phase.HOT || phase == Phase.OPEN) {
             why = "commande";
             heal();
         }
@@ -381,12 +383,16 @@ final class Strike {
         int r = Crater.reach(settings.radius());
         for (Entity e : world.getNearbyEntities(BoundingBox.of(centre, r, r, r),
                 e -> e instanceof LivingEntity || e instanceof Item || e instanceof ExperienceOrb || e instanceof Vehicle)) {
-            Location at = e.getLocation();
-            boolean headIn = e instanceof LivingEntity l && l.getEyeLocation().getBlock().isSolid();
-            if (!headIn && !at.getBlock().isSolid()) continue;
-            at.setY(world.getHighestBlockYAt(at, HeightMap.MOTION_BLOCKING) + 1);
-            e.teleportAsync(at);
+            liftOut(e);
         }
+    }
+
+    static void liftOut(Entity e) {
+        Location at = e.getLocation();
+        boolean headIn = e instanceof LivingEntity l && l.getEyeLocation().getBlock().isSolid();
+        if (!headIn && !at.getBlock().isSolid()) return;
+        at.setY(at.getWorld().getHighestBlockYAt(at, HeightMap.MOTION_BLOCKING) + 1);
+        e.teleportAsync(at);
     }
 
     private void burnUp(String why) {
@@ -399,11 +405,30 @@ final class Strike {
 
     /** Something went wrong: everything back in one go. */
     private void restoreNow() {
-        if (fall != null) fall.remove();
-        if (blast != null) blast.remove();
-        if (phase == Phase.HOT || phase == Phase.OPEN || phase == Phase.HEALING) before.forEach(this::put);
+        putBack();
         plugin.forgetLater(file);
         finish();
+    }
+
+    private boolean putBack() {
+        if (fall != null) fall.remove();
+        if (blast != null) blast.remove();
+        boolean open = phase == Phase.HOT || phase == Phase.OPEN || phase == Phase.HEALING;
+        if (open) before.forEach(this::put);
+        return open;
+    }
+
+    /**
+     * Its world is about to be closed, perhaps without being saved.
+     *
+     * @return the file to check the ground with when the world comes back, null if the ground had not been touched
+     */
+    Path worldCloses() {
+        why = "monde fermé";
+        boolean open = putBack();
+        if (!open) plugin.forgetLater(file);
+        finish();
+        return open ? file : null;
     }
 
     private void finish() {
@@ -416,7 +441,8 @@ final class Strike {
     /** The server is stopping. The crater stays, its file will close it at the next start. */
     void abandon() {
         phase = Phase.OVER;
-        if (!Bukkit.isOwnedByCurrentRegion(centre)) return;
+        // the pieces in the air are never saved, and Folia refuses to take entities away while it stops
+        if (Bukkit.isStopping() || !Bukkit.isOwnedByCurrentRegion(centre)) return;
         if (fall != null) fall.remove();
         if (blast != null) blast.remove();
     }

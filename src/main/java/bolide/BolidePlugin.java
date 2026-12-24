@@ -3,14 +3,19 @@ package bolide;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -176,6 +181,13 @@ public final class BolidePlugin extends JavaPlugin {
                     return Command.SINGLE_SUCCESS;
                 }))
                 .then(Commands.literal("reload").executes(c -> {
+                    try {
+                        new YamlConfiguration().load(getDataPath().resolve("config.yml").toFile());
+                    } catch (IOException | InvalidConfigurationException e) {
+                        // reading it anyway would put the default settings in place of theirs
+                        c.getSource().getSender().sendMessage(Component.text("config.yml: " + e.getMessage(), NamedTextColor.RED));
+                        return 0;
+                    }
                     load();
                     c.getSource().getSender().sendMessage(Messages.of("command-reloaded"));
                     return Command.SINGLE_SUCCESS;
@@ -186,7 +198,11 @@ public final class BolidePlugin extends JavaPlugin {
     private RequiredArgumentBuilder<CommandSourceStack, String> warning(boolean here) {
         return Commands.argument("warning", StringArgumentType.word())
                 .suggests((c, b) -> b.suggest("10s").suggest("60s").buildFuture())
-                .executes(c -> launch(c.getSource(), here, Math.max(0, Settings.seconds(StringArgumentType.getString(c, "warning")))));
+                .executes(c -> {
+                    int seconds = Settings.seconds(StringArgumentType.getString(c, "warning"));
+                    if (seconds < 0) throw CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().create();
+                    return launch(c.getSource(), here, seconds);
+                });
     }
 
     private int launch(CommandSourceStack source, boolean here, int warning) {

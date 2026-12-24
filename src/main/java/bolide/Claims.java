@@ -7,6 +7,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.event.EventException;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.plugin.RegisteredListener;
 
@@ -49,6 +50,8 @@ final class Claims {
     private static boolean survivesExplosion(Block middle, List<Block> surface) {
         var event = new BlockExplodeEvent(middle, middle.getState(), new ArrayList<>(surface), 0, ExplosionResult.DESTROY);
         for (RegisteredListener l : event.getHandlers().getRegisteredListeners()) {
+            // at this priority a plugin only takes note, and there is no explosion to write down
+            if (l.getPriority() == EventPriority.MONITOR) continue;
             if (!l.getPlugin().isEnabled() || Set.of(WORLD_GUARD, GRIEF_PREVENTION).contains(l.getPlugin().getName())) continue;
             try {
                 l.callEvent(event);
