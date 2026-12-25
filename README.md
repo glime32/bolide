@@ -20,7 +20,7 @@ No client mod, no resource pack, no other plugin needed. *[Version française pl
 
 ## Install
 
-Paper or Folia 26.3, Java 25. Put `bolide-1.0.2.jar` in `plugins/` and restart. The default settings work as they are.
+Paper or Folia 26.3, Java 25. Put `bolide-1.0.3.jar` in `plugins/` and restart. The default settings work as they are.
 
 ## Configuration
 
@@ -79,7 +79,7 @@ Rien à installer côté joueur, ni pack de textures, ni autre plugin.
 
 **Il est léger.** Mesuré avec huit joueurs simulés, sur Paper 26.3 et un Ryzen 7 5700X : moins de 1 ms par tick en moyenne, même au moment le plus chargé. Le premier bolide après un redémarrage prend 14 ms dans son tick le plus long, les suivants moins de 8 ms.
 
-**Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.2.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
+**Installer.** Paper ou Folia 26.3, Java 25. Mettez `bolide-1.0.3.jar` dans `plugins/` et redémarrez. Les réglages par défaut conviennent tels quels, et `config.yml` est commenté en français et en anglais. Chaque joueur lit les messages dans la langue de son jeu.
 
 **Commandes** (permission `bolide.admin`) : `/bolide` donne l'heure du prochain, `/bolide launch` en lance un près de vous, `/bolide launch here` là où vous êtes, `/bolide close` referme le cratère, `/bolide reload` relit la configuration.
 
